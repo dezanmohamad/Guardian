@@ -561,7 +561,7 @@ else{
  auth.getRedirectResult().catch(e=>showLogin('Gagal masuk: '+(e.message||'')+' ('+e.code+')'));
  auth.onAuthStateChanged(u=>{unsubs.forEach(f=>f());unsubs=[];clearTimeout(lt);
   if(!u){mode='loading';real={orders:[],kas:[],pengaturan:[],bagihasil:[]};orders=[];kas=[];showLogin();return}
-  $('#login').classList.add('hide');$('#who').textContent=u.email||'';
+  $('#login').classList.add('hide');$('#who').textContent=u.email||(u.providerData||[]).map(x=>x.email).find(Boolean)||u.uid;
   loaded={orders:false,kas:false};mode='loading';
   lt=setTimeout(()=>{if(mode==='loading'&&auth.currentUser){mode='db';offline=true;apply()}},6000);
   const sub=col=>unsubs.push(db.collection(col).onSnapshot({includeMetadataChanges:true},s=>{
@@ -569,7 +569,7 @@ else{
     if(!s.metadata.fromCache&&col in loaded)loaded[col]=true;
     if(loaded.orders&&loaded.kas&&mode==='loading'){clearTimeout(lt);mode='db'}
     if(mode==='db')apply()},
-   e=>{if(e.code==='permission-denied'){showLogin('Berhasil login sebagai '+(u.email||'')+', tapi email ini belum diizinkan membuka data. Cek aturan Firestore (Firestore Database → Rules) sudah di-Publish dengan email ini.');$('#lout2').classList.remove('hide')}else toast('Koneksi database bermasalah: '+e.code)}));
+   e=>{if(e.code==='permission-denied'){{const em=u.email||(u.providerData||[]).map(x=>x.email).find(Boolean)||'';showLogin('Berhasil login sebagai '+(em||'(email tidak terkirim)')+', tapi akun ini belum diizinkan membuka data.'+(u.email?' Cek aturan Firestore sudah di-Publish dengan email ini.':' Firebase tidak mengirim email akun ini; lihat PANDUAN bagian User account linking.')+' ID akun: '+u.uid)}$('#lout2').classList.remove('hide')}else toast('Koneksi database bermasalah: '+e.code)}));
   ['orders','kas','pengaturan','bagihasil'].forEach(sub)});
  $('#gbtn').addEventListener('click',()=>{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
  auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
