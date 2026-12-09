@@ -18,11 +18,11 @@
    COLOUR putih, tinta hitam, merah jersey #c8102e dominan, abu hangat untuk panel
    TYPE Barlow Condensed 800 miring untuk angka & judul, Barlow untuk teks
    LAYOUT laptop: pita skor 4 kolom, di bawahnya grafik kiri + daftar kanan; ponsel: semua bertumpuk */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#151515,#f1f1f1);--mut:light-dark(#5a5a5a,#a9a9a9);--red:light-dark(#c8102e,#ef4058);--band:light-dark(#c8102e,#6e0a1a);--line:light-dark(#e3e0de,#2d2d2d);--soft:light-dark(#f6f4f2,#1b1b1b);--ok:light-dark(#1d6b45,#5fc792)}
+:root{color-scheme:light;--bg:#ffffff;--ink:#151515;--mut:#5a5a5a;--red:#c8102e;--band:#c8102e;--line:#e3e0de;--soft:#f6f4f2;--ok:#1d6b45}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:hidden;overflow-x:clip}
 h1,h2,h3,.num{font-family:"Barlow Condensed",Barlow,sans-serif}
 h2{font-size:26px;line-height:1.1;margin:0 0 12px;font-weight:800}
 h3{font-size:19px;margin:0 0 8px;font-weight:600}
@@ -78,10 +78,10 @@ main .band{padding-top:26px}
 .list .t{font-weight:600}
 .list .s{font-size:14px;color:var(--mut)}
 .list .r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.chip{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--ink) 9%,transparent);white-space:nowrap}
-.chip.Produksi{background:color-mix(in srgb,#2f6fd6 18%,transparent)}
-.chip.Siap{background:color-mix(in srgb,#e0a100 26%,transparent)}
-.chip.Selesai{background:color-mix(in srgb,var(--ok) 22%,transparent)}
+.chip{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;background:rgba(21,21,21,.09);white-space:nowrap}
+.chip.Produksi{background:rgba(47,111,214,.18)}
+.chip.Siap{background:rgba(224,161,0,.26)}
+.chip.Selesai{background:rgba(29,107,69,.22)}
 .chip.Batal{text-decoration:line-through;opacity:.7}
 .late{color:var(--red);font-weight:700}
 .neg{color:var(--red)}
@@ -90,8 +90,8 @@ main .band{padding-top:26px}
 .btn.ghost{background:transparent}
 .btn.sm{min-height:36px;padding:4px 10px;font-size:14px}
 .btn.x{min-height:36px;width:36px;padding:0;font-size:20px;line-height:1}
-.btn.danger{color:var(--red);border-color:color-mix(in srgb,var(--red) 50%,transparent)}
-input,select,textarea{font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid color-mix(in srgb,var(--ink) 28%,transparent);border-radius:8px;padding:8px 10px;min-height:44px;width:100%}
+.btn.danger{color:var(--red);border-color:rgba(200,16,46,.5)}
+input,select,textarea{font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid rgba(21,21,21,.28);border-radius:8px;padding:8px 10px;min-height:44px;width:100%}
 textarea{min-height:80px;resize:vertical}
 label{display:block;font-size:14px;font-weight:600;margin-bottom:4px}
 .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
@@ -105,7 +105,7 @@ tr.click{cursor:pointer}
 tr.click:hover td{background:var(--soft)}
 tfoot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
 .note{font-size:14px;color:var(--mut)}
-.demo{background:color-mix(in srgb,#e0a100 22%,var(--bg));border-bottom:1px solid var(--line);font-size:15px}
+.demo{background:#f9ecc7;border-bottom:1px solid var(--line);font-size:15px}
 .demo .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .hide{display:none!important}
 .kform{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5em),1fr));gap:10px;align-items:end}
@@ -113,7 +113,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
 .pl .sub td{padding-left:22px;color:var(--mut)}
 .pl .tot td{font-weight:700;border-top:2px solid var(--ink)}
 .big{font:italic 800 clamp(34px,5vw,52px)/1.05 "Barlow Condensed",sans-serif}
-dialog{border:0;border-radius:14px;padding:0;width:min(980px,100%);max-height:94dvh;background:var(--bg);color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+dialog{border:0;border-radius:14px;padding:0;width:min(980px,100%);max-height:94vh;max-height:94dvh;background:var(--bg);color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 .dh{position:sticky;top:0;z-index:2;background:var(--band);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px}
 .dh h2{margin:0;font-size:26px;flex:1}
@@ -162,7 +162,7 @@ legend{font:800 20px "Barlow Condensed",sans-serif;padding:0}
 .radio{display:flex;gap:8px;align-items:center;font-size:15px;margin:6px 0}
 .radio input{width:20px;min-height:20px;flex:none}
 .ok{color:var(--ok);font-size:14px;margin-top:6px}
-.login{position:fixed;inset:0;z-index:20;background:#c8102e;display:grid;place-items:center;padding:16px}
+.login{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;background:#c8102e;display:grid;place-items:center;padding:16px}
 .lcard{background:#fff;color:#151515;border-radius:18px;padding:28px;width:min(400px,100%);box-shadow:0 12px 40px rgba(0,0,0,.3)}
 .lcard p{color:#444}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;font-weight:600;z-index:9;opacity:0;transition:opacity .2s;pointer-events:none}
@@ -379,7 +379,7 @@ function renderScore(){
  <div><span class="lbl">Utang ke vendor</span><b>${rp(ut)}</b><small>biaya produksi belum dibayar</small></div>
  <div><span class="lbl">Laba bersih ${BULAN[+m.slice(5)-1]}</span><b>${rp(r.bersih)}</b><small>${d>=0?'naik':'turun'} ${rp(Math.abs(d))} dari bulan lalu</small></div>`}
 function renderHome(){
- const L=ledger(),m=today().slice(0,7);let ms=[...Array(6)].map((_,i)=>mAdd(m,i-5));const first=L.length?L.at(-1).tgl.slice(0,7):m;ms=ms.filter((k,i)=>k>=first||i>=3);
+ const L=ledger(),m=today().slice(0,7);let ms=[...Array(6)].map((_,i)=>mAdd(m,i-5));const first=L.length?L.slice(-1)[0].tgl.slice(0,7):m;ms=ms.filter((k,i)=>k>=first||i>=3);
  const rows=ms.map(k=>({k,i:sum(L.filter(x=>x.dir>0&&x.tgl.slice(0,7)===k),x=>x.nom),o:sum(L.filter(x=>x.dir<0&&x.tgl.slice(0,7)===k),x=>x.nom)}));
  const mx=Math.max(1,...rows.flatMap(r=>[r.i,r.o]));
  const net=sum(rows,r=>r.i-r.o);
@@ -517,7 +517,7 @@ function drawSum(){(ed.items||[]).forEach((it,i)=>{const el=document.getElementB
  if((ed.items||[]).length>1){const pp=perProduk(ed);$('#sum').innerHTML+=`<h3 style="margin:16px 0 6px;font-size:16px">Per produk</h3>${pp.map(x=>`<div class="pp"><b>${esc(x.nama)}</b> <span class="note">${x.q} pcs</span><dl><dt>HPP / pcs</dt><dd>${rp(x.hppPcs)}</dd><dt>Laba</dt><dd class="${x.laba<0?'neg':''}">${rp(x.laba)} <small>(${Math.round(x.margin*100)}%)</small></dd></dl></div>`).join('')}`}
  $('#szw').textContent=szT&&szT!==c.qty?`Jumlah ukuran ${szT} pcs, item ${c.qty} pcs. Cek lagi.`:'';
  const s=$('#saveO');if(s)s.disabled=false;drawTarik()}
-function setPath(o,path,v){const ks=path.split('.');let t=o;for(let i=0;i<ks.length-1;i++){t[ks[i]]=t[ks[i]]??{};t=t[ks[i]]}t[ks.at(-1)]=v}
+function setPath(o,path,v){const ks=path.split('.');let t=o;for(let i=0;i<ks.length-1;i++){t[ks[i]]=t[ks[i]]??{};t=t[ks[i]]}t[ks.slice(-1)[0]]=v}
 $('#dlg').addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k||!ed)return;
  const v=el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?'':+el.value):el.value;setPath(ed,k,v);
  const m=k.match(/^biaya\.(\d+)\.per$/);if(m){const b=ed.biaya[+m[1]];if(b.per!==''){b.nominal=(+b.per||0)*qtyFor(ed,b);const n=$(`#e-biaya-${m[1]}-nominal`);if(n)n.value=b.nominal}}
@@ -584,7 +584,7 @@ function drawTarik(){const box=$('#tarik');if(!box||!ed||ed._new)return;const S=
  const rows=['a','b'].map(pp=>{const t=ditarik(ed.id,pp),sisa=Math.max(sh.each-t,0);return`<tr><td data-l="Partner"><b>${esc(S[pp])}</b></td><td data-l="Hak" class="n">${rp(sh.each)}</td><td data-l="Sudah ditarik" class="n">${rp(t)}</td><td data-l="Tarik"><div class="mv"><input type="number" min="0" step="1000" inputmode="numeric" id="tk-${pp}" value="${sisa||''}" aria-label="Nominal tarik ${esc(S[pp])}"><button type="button" class="btn sm" data-tarik="${pp}">Tarik</button></div></td></tr>`}).join('');
  box.innerHTML=`<p class="note" style="margin:0 0 8px">Laba order ${rp(sh.laba)}${sh.d?` · dana usaha ${rp(sh.d)} tetap di kas`:''} · skema ${ordCad(ed)?'45 : 45 : 10':'50 : 50'}.${ed.status!=='Selesai'?' <b>Order belum Selesai, laba bisa masih berubah.</b>':''}</p>
  <div class="scroll"><table class="stack"><thead><tr><th>Partner</th><th class="n">Hak dari order ini</th><th class="n">Sudah ditarik</th><th>Tarik sekarang</th></tr></thead><tbody>${rows}</tbody></table></div>
- <div class="tools" style="margin:10px 0 0"><select id="tk-akun" aria-label="Dari akun">${opts(AKUN,(ed.bayar||[]).at(-1)?.akun)}</select><button type="button" class="btn pri sm" data-tarik="ab">Tarik untuk keduanya</button></div>
+ <div class="tools" style="margin:10px 0 0"><select id="tk-akun" aria-label="Dari akun">${opts(AKUN,(ed.bayar||[]).slice(-1)[0]?.akun)}</select><button type="button" class="btn pri sm" data-tarik="ab">Tarik untuk keduanya</button></div>
  ${saved?'':'<p class="warn">Simpan order dulu sebelum menarik laba.</p>'}`;
  for(const td of box.querySelectorAll('td[data-l]'))if(td.childNodes.length>1){const w=document.createElement('div');w.append(...td.childNodes);td.append(w)}}
 function tarikOrder(who){if(!real.orders.find(x=>x.id===ed.id)){toast('Simpan order dulu');return}const ak=$('#tk-akun').value;let n=0;
@@ -602,7 +602,7 @@ function asetSum(){const S=STOK(),A=ASET().filter(a=>a.kondisi!=='Dijual / tidak
 function renderAset(){const S=STOK().sort((a,b)=>a.nama.localeCompare(b.nama)),A=ASET().sort((a,b)=>(b.tgl||'').localeCompare(a.tgl||'')),g=asetSum();
  $('#ns-aset').textContent=g.low.length?g.low.length+' stok menipis':'Nilai '+rp(g.nStok+g.nAset);
  $('#acards').innerHTML=`<div><span>Nilai stok</span><b>${rp(g.nStok)}</b><span>${g.items} jenis barang</span></div><div><span>Nilai aset sekarang</span><b>${rp(g.nAset)}</b><span>harga beli ${rp(g.hAset)}</span></div><div><span>Stok menipis</span><b class="${g.low.length?'neg':''}">${g.low.length}</b><span>${g.low.length?esc(g.low.map(x=>x.nama).slice(0,3).join(', ')):'aman'}</span></div>`;
- $('#stab tbody').innerHTML=S.map(x=>{const q=qtyOf(x),lo=+x.min>0&&q<=+x.min,last=(x.mutasi||[]).at(-1);return`<tr><td data-l="Barang"><b>${esc(x.nama)}</b>${lo?'<span class="low">menipis</span>':''}${last?`<div class="note">terakhir: ${tgl(last.tgl)} ${last.jml>0?'+':'−'}${nf(Math.abs(last.jml))}${last.ket?' · '+esc(last.ket):''}</div>`:''}</td><td data-l="Kategori">${esc(x.kat)}</td><td data-l="Stok" class="n"><b class="${lo?'neg':''}">${nf(q)}</b> ${esc(x.sat||'')}${+x.min?`<div class="note">min ${nf(+x.min)}</div>`:''}</td><td data-l="Nilai" class="n">${rp(q*(+x.harga||0))}${+x.harga?`<div class="note">${rp(x.harga)}/${esc(x.sat||'satuan')}</div>`:''}</td>
+ $('#stab tbody').innerHTML=S.map(x=>{const q=qtyOf(x),lo=+x.min>0&&q<=+x.min,last=(x.mutasi||[]).slice(-1)[0];return`<tr><td data-l="Barang"><b>${esc(x.nama)}</b>${lo?'<span class="low">menipis</span>':''}${last?`<div class="note">terakhir: ${tgl(last.tgl)} ${last.jml>0?'+':'−'}${nf(Math.abs(last.jml))}${last.ket?' · '+esc(last.ket):''}</div>`:''}</td><td data-l="Kategori">${esc(x.kat)}</td><td data-l="Stok" class="n"><b class="${lo?'neg':''}">${nf(q)}</b> ${esc(x.sat||'')}${+x.min?`<div class="note">min ${nf(+x.min)}</div>`:''}</td><td data-l="Nilai" class="n">${rp(q*(+x.harga||0))}${+x.harga?`<div class="note">${rp(x.harga)}/${esc(x.sat||'satuan')}</div>`:''}</td>
   <td data-l="Ubah stok"><div class="mv"><input type="number" min="0" step="any" inputmode="decimal" placeholder="jml" id="mv-${esc(x.id)}" aria-label="Jumlah"><button type="button" class="btn sm" data-mv="${esc(x.id)}" data-d="1">+ Masuk</button><button type="button" class="btn sm" data-mv="${esc(x.id)}" data-d="-1">− Keluar</button></div></td>
   <td><button type="button" class="btn x" data-dels="${esc(x.id)}" title="Hapus barang" aria-label="Hapus barang">×</button></td></tr>`}).join('')||'<tr><td colspan="6" class="note">Belum ada barang. Tambahkan stok kain, polybag, label, dan lainnya di atas.</td></tr>';
  $('#atab tbody').innerHTML=A.map(a=>{const nv=nilaiAset(a);return`<tr><td data-l="Aset"><b>${esc(a.nama)}</b><div class="note">${esc(a.kat)}${a.pem?' · '+esc(a.pem):''}</div></td><td data-l="Dibeli">${a.tgl?tgl(a.tgl):'-'}<div class="note">umur ${+a.umur||4} th</div></td><td data-l="Harga beli" class="n">${rp(a.harga)}</td><td data-l="Nilai sekarang" class="n"><b>${rp(nv)}</b></td>
