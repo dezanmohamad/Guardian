@@ -130,6 +130,7 @@ legend{font:800 20px "Barlow Condensed",sans-serif;padding:0}
 .rb2 label{display:flex;align-items:center;gap:6px;margin:0;font-size:15px}
 .rb2 input[type=checkbox]{width:22px;min-height:22px}
 .rb2 select,.rb2 input[type=date]{width:auto}
+.pp{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}.pp dl{margin:4px 0 0}
 .rp{grid-template-columns:minmax(0,1.1fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,1.4fr) 36px}
 @media(max-width:600px){.ri,.rb,.rp{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.row .btn.x{justify-self:end;grid-column:2}.ri>div:first-child,.rb>div:first-child,.rp>div:last-of-type{grid-column:1/-1}}
 .sizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(4.2em,1fr));gap:8px}
@@ -333,6 +334,11 @@ function sample(){
 }
 
 /* ---------- hitungan ---------- */
+const qtyFor=(o,b)=>{const it=b.untuk&&(o.items||[]).find(x=>x.iid===b.untuk);return it?(+it.qty||0):calc(o).qty};
+function perProduk(o){const its=o.items||[],c=calc(o),tq=c.qty,bruto=sum(its,i=>(+i.qty||0)*(+i.harga||0)),ids=new Set(its.map(i=>i.iid));
+ const shared=sum((o.biaya||[]).filter(b=>!b.untuk||!ids.has(b.untuk)),b=>b.nominal);
+ return its.map(it=>{const q=+it.qty||0,jual=q*(+it.harga||0),dis=bruto?(+o.diskon||0)*jual/bruto:0,own=sum((o.biaya||[]).filter(b=>b.untuk&&b.untuk===it.iid),b=>b.nominal),bag=tq?shared*q/tq:0,hpp=own+bag,net=jual-dis;
+  return{nama:it.nama||'Produk',q,jual:net,own,bag,hpp,hppPcs:q?hpp/q:0,laba:net-hpp,margin:net?(net-hpp)/net:0}})}
 const calc=o=>{const qty=sum(o.items,i=>i.qty),total=sum(o.items,i=>(+i.qty||0)*(+i.harga||0))-(+o.diskon||0),paid=sum(o.bayar,b=>b.nominal),hpp=sum(o.biaya,b=>b.nominal);return{qty,total,paid,sisa:total-paid,hpp,laba:total-hpp,margin:total?(total-hpp)/total:0}};
 const live=o=>o.status!=='Batal';
 function ledger(){const L=[];
@@ -454,7 +460,7 @@ function nextKode(){const ym=today().slice(2,7).replace('-','');const n=orders.f
 function openOrder(id){const o=orders.find(x=>x.id===id);ed=o?JSON.parse(JSON.stringify(o)):{id:uid(),kode:nextKode(),tim:'',pic:'',wa:'',tgl:today(),deadline:addDays(today(),14),status:'Desain',items:[{nama:'Setelan jersey + celana',qty:'',harga:''}],diskon:0,size:{},nama:'',biaya:['Kain','Sublim / print','Jahit','Packaging'].map(n=>({nama:n,vendor:'',per:'',nominal:'',dibayar:false,akun:'Bank',tglBayar:''})),bayar:[],cat:''};ed._new=!o;drawEd();$('#dlg').showModal()}
 const f=(k,v,lab,t='text',x='')=>`<div><label for="e-${k.replace(/\./g,'-')}">${lab}</label><input id="e-${k.replace(/\./g,'-')}" data-k="${k}" type="${t}" value="${esc(v)}" ${t==='number'?'min="0" inputmode="numeric"':''} ${x}></div>`;
 const sel=(k,v,a,lab)=>`<div><label for="e-${k.replace(/\./g,'-')}">${lab}</label><select id="e-${k.replace(/\./g,'-')}" data-k="${k}">${opts(a,v)}</select></div>`;
-function drawEd(){const o=ed;if(o.dana==null)o.dana=ordCad(o);
+function drawEd(){const o=ed;(o.items||[]).forEach(i=>{if(!i.iid)i.iid=uid()});if(o.dana==null)o.dana=ordCad(o);
  $('#of').innerHTML=`<div class="dh"><h2>${o._new?'Order baru':esc(o.kode)}</h2><button class="btn sm" value="cancel" formnovalidate>Tutup</button></div>
  <div class="db"><div>
   <div class="f3">${f('tim',o.tim,'Nama tim','text','required')}${f('pic',o.pic,'PIC / pemesan')}${f('wa',o.wa,'No. WhatsApp','tel')}${f('tgl',o.tgl,'Tanggal order','date')}${f('deadline',o.deadline,'Deadline','date')}${sel('status',o.status,STAT,'Status')}</div>
@@ -468,9 +474,9 @@ function drawEd(){const o=ed;if(o.dana==null)o.dana=ordCad(o);
    <div id="szw" class="warn"></div>
    <div style="margin-top:10px"><label for="e-nama">Daftar nama & nomor punggung</label><textarea id="e-nama" data-k="nama" placeholder="10 Andi&#10;7 Budi (XL)">${esc(o.nama)}</textarea></div>
   </fieldset>
-  <fieldset><legend>Biaya produksi (HPP)</legend><p class="note" style="margin:0">Isi “per pcs” supaya nominal dihitung otomatis dari jumlah pcs, atau isi nominal langsung. Centang “sudah dibayar” saat vendor dilunasi.</p>
+  <fieldset><legend>Biaya produksi (HPP)</legend><p class="note" style="margin:0">Isi “per pcs” supaya nominal dihitung otomatis dari jumlah pcs, atau isi nominal langsung. Kalau ada beberapa produk (mis. dewasa & anak), pilih biaya itu <b>untuk produk mana</b>; biaya “untuk semua produk” dibagi menurut jumlah pcs. Centang “sudah dibayar” saat vendor dilunasi.</p>
    ${(o.biaya||[]).map((b,i)=>`<div class="row rb">${f(`biaya.${i}.nama`,b.nama,'Biaya','text','list="bl"')}${f(`biaya.${i}.vendor`,b.vendor,'Vendor','text','list="vl"')}${f(`biaya.${i}.per`,b.per,'Per pcs','number','step="500"')}${f(`biaya.${i}.nominal`,b.nominal,'Nominal','number','step="1000"')}<button type="button" class="btn x" data-del="biaya.${i}" aria-label="Hapus biaya">×</button>
-    <div class="rb2"><label><input type="checkbox" data-k="biaya.${i}.dibayar" ${b.dibayar?'checked':''}> sudah dibayar</label>${b.dibayar?`<select data-k="biaya.${i}.akun" aria-label="Dibayar dari akun">${opts(AKUN,b.akun)}</select><input type="date" data-k="biaya.${i}.tglBayar" value="${esc(b.tglBayar)}" aria-label="Tanggal bayar">`:''}</div></div>`).join('')}
+    <div class="rb2">${(o.items||[]).length>1?`<select data-k="biaya.${i}.untuk" aria-label="Biaya untuk produk"><option value="">Untuk semua produk</option>${o.items.map(it=>`<option value="${esc(it.iid)}"${b.untuk===it.iid?' selected':''}>Untuk ${esc(it.nama||'produk tanpa nama')}</option>`).join('')}</select>`:''}<label><input type="checkbox" data-k="biaya.${i}.dibayar" ${b.dibayar?'checked':''}> sudah dibayar</label>${b.dibayar?`<select data-k="biaya.${i}.akun" aria-label="Dibayar dari akun">${opts(AKUN,b.akun)}</select><input type="date" data-k="biaya.${i}.tglBayar" value="${esc(b.tglBayar)}" aria-label="Tanggal bayar">`:''}</div></div>`).join('')}
    <div class="tools" style="margin:10px 0 0"><button type="button" class="btn sm" data-add="biaya">+ Biaya</button></div>
   </fieldset>
   <fieldset><legend>Pembayaran dari tim</legend>
@@ -487,13 +493,15 @@ function drawEd(){const o=ed;if(o.dana==null)o.dana=ordCad(o);
  drawSum();drawTarik()}
 function drawSum(){const c=calc(ed),szT=Object.values(ed.size||{}).reduce((a,b)=>a+(+b||0),0);
  $('#sum').innerHTML=`<dl><dt>Total tagihan</dt><dd class="hl">${rp(c.total)}</dd><dt>Dibayar</dt><dd>${rp(c.paid)}</dd><dt>Sisa</dt><dd class="${c.sisa>0?'neg':''}">${rp(c.sisa)}</dd><dt>HPP</dt><dd>${rp(c.hpp)}</dd><dt>HPP / pcs</dt><dd>${rp(c.qty?c.hpp/c.qty:0)}</dd><dt>Laba</dt><dd class="hl ${c.laba<0?'neg':''}">${rp(c.laba)}</dd><dt>Margin</dt><dd>${Math.round(c.margin*100)}%</dd><dt>Jumlah</dt><dd>${c.qty} pcs</dd></dl>`;
+ if((ed.items||[]).length>1){const pp=perProduk(ed);$('#sum').innerHTML+=`<h3 style="margin:16px 0 6px;font-size:16px">Per produk</h3>${pp.map(x=>`<div class="pp"><b>${esc(x.nama)}</b> <span class="note">${x.q} pcs</span><dl><dt>HPP / pcs</dt><dd>${rp(x.hppPcs)}</dd><dt>Laba</dt><dd class="${x.laba<0?'neg':''}">${rp(x.laba)} <small>(${Math.round(x.margin*100)}%)</small></dd></dl></div>`).join('')}`}
  $('#szw').textContent=szT&&szT!==c.qty?`Jumlah ukuran ${szT} pcs, item ${c.qty} pcs. Cek lagi.`:'';
  const s=$('#saveO');if(s)s.disabled=false;drawTarik()}
 function setPath(o,path,v){const ks=path.split('.');let t=o;for(let i=0;i<ks.length-1;i++){t[ks[i]]=t[ks[i]]??{};t=t[ks[i]]}t[ks.at(-1)]=v}
 $('#dlg').addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k||!ed)return;
  const v=el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?'':+el.value):el.value;setPath(ed,k,v);
- const m=k.match(/^biaya\.(\d+)\.per$/);if(m){const b=ed.biaya[+m[1]];if(b.per!==''){b.nominal=(+b.per||0)*calc(ed).qty;const n=$(`#e-biaya-${m[1]}-nominal`);if(n)n.value=b.nominal}}
- if(/^items\.\d+\.qty$/.test(k)){ed.biaya.forEach((b,i)=>{if(b.per!==''&&b.per!=null){b.nominal=(+b.per||0)*calc(ed).qty;const n=$(`#e-biaya-${i}-nominal`);if(n)n.value=b.nominal}})}
+ const m=k.match(/^biaya\.(\d+)\.per$/);if(m){const b=ed.biaya[+m[1]];if(b.per!==''){b.nominal=(+b.per||0)*qtyFor(ed,b);const n=$(`#e-biaya-${m[1]}-nominal`);if(n)n.value=b.nominal}}
+ if(/^items\.\d+\.qty$/.test(k)||/^biaya\.\d+\.untuk$/.test(k)){ed.biaya.forEach((b,i)=>{if(b.per!==''&&b.per!=null){b.nominal=(+b.per||0)*qtyFor(ed,b);const n=$(`#e-biaya-${i}-nominal`);if(n)n.value=b.nominal}})}
+ const mi=k.match(/^items\.(\d+)\.nama$/);if(mi){const id=ed.items[+mi[1]].iid;document.querySelectorAll(`#of option[value="${id}"]`).forEach(op=>op.textContent='Untuk '+(v||'produk tanpa nama'))}
  if(/^biaya\.\d+\.dibayar$/.test(k)){const b=ed.biaya[+k.split('.')[1]];if(b.dibayar&&!b.tglBayar)b.tglBayar=today();if(!b.akun)b.akun='Bank';drawEd();return}
  if(k==='status'){if(v==='Selesai'&&!ed.tglSelesai)ed.tglSelesai=today();if(v!=='Selesai')delete ed.tglSelesai}
  drawSum()});
@@ -658,8 +666,10 @@ function pdfOrder(o){const c=calc(o),d=pdfDoc('Laporan Order',o.kode+' - '+o.tim
  const sz=SIZES.filter(k=>+o.size?.[k]>0);
  if(sz.length){pdfSec(d,'Rincian ukuran');pdfTab(d,[...sz,'Total'],[[...sz.map(k=>+o.size[k]),sz.reduce((a,k)=>a+(+o.size[k]||0),0)]],{center:true})}
  pdfSec(d,'Biaya produksi (HPP)');
- const bi=(o.biaya||[]).map(b=>[b.nama,b.vendor||'-',b.per!==''&&b.per!=null?pr(b.per):'-',pr(b.nominal),b.dibayar?{content:'Lunas'+(b.tglBayar?' '+tgl(b.tglBayar):''),styles:{textColor:PC.ok}}:{content:'Belum dibayar',styles:{textColor:PC.red,fontStyle:'bold'}}]);
+ const unt=b=>{const it=b.untuk&&(o.items||[]).find(x=>x.iid===b.untuk);return it&&(o.items||[]).length>1?' ('+it.nama+')':''};
+ const bi=(o.biaya||[]).map(b=>[b.nama+unt(b),b.vendor||'-',b.per!==''&&b.per!=null?pr(b.per):'-',pr(b.nominal),b.dibayar?{content:'Lunas'+(b.tglBayar?' '+tgl(b.tglBayar):''),styles:{textColor:PC.ok}}:{content:'Belum dibayar',styles:{textColor:PC.red,fontStyle:'bold'}}]);
  pdfTab(d,['Biaya','Vendor','Per pcs','Nominal','Status'],bi,{num:[2,3],empty:'Belum ada biaya dicatat.',foot:bi.length?[['Total HPP','','HPP/pcs '+pr(c.qty?c.hpp/c.qty:0),pr(c.hpp),'']]:null});
+ if((o.items||[]).length>1){pdfSec(d,'HPP & laba per produk','Biaya "untuk semua produk" dibagi menurut jumlah pcs.');const pp=perProduk(o);pdfTab(d,['Produk','Pcs','Penjualan','HPP','HPP / pcs','Laba','Margin'],pp.map(x=>[x.nama,x.q,pr(x.jual),pr(x.hpp),pr(x.hppPcs),pr(x.laba),pct(x.margin)]),{num:[1,2,3,4,5,6]})}
  pdfSec(d,'Pembayaran dari tim');
  const by=(o.bayar||[]).map(b=>[tgl(b.tgl),b.ket||'-',b.akun||'-',pr(b.nominal)]);
  pdfTab(d,['Tanggal','Keterangan','Masuk ke','Nominal'],by,{num:[3],empty:'Belum ada pembayaran.',foot:[['Total dibayar','','',pr(c.paid)],['Sisa tagihan','','',{content:pr(c.sisa),styles:{textColor:c.sisa>0?PC.red:PC.ok}}]]});
