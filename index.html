@@ -450,7 +450,7 @@ $('#dlg').addEventListener('close',()=>{ed=null});
 const LS='guardian-keuangan-v1';
 function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){real.orders=j.orders||[];real.kas=j.kas||[];real.pengaturan=j.pengaturan||[];real.bagihasil=j.bagihasil||[]}}catch(e){}}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(real))}catch(e){toast('Browser menolak menyimpan data')}}
-function apply(){if(!real.orders.length&&!real.kas.length){const s=sample();demo=true;orders=s.O;kas=s.K}else{demo=false;orders=real.orders;kas=real.kas}render()}
+function apply(){demo=false;orders=real.orders;kas=real.kas;render()}
 async function put(col,obj){const a=real[col],i=a.findIndex(x=>x.id===obj.id);if(i>=0)a[i]=obj;else a.push(obj);apply();
  if(mode==='db'){try{await db.collection(col).doc(obj.id).set(obj)}catch(e){toast('Gagal menyimpan, coba lagi')}}else saveLocal()}
 async function del(col,id){real[col]=real[col].filter(x=>x.id!==id);apply();
