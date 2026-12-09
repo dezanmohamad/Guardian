@@ -142,7 +142,7 @@ legend{font:800 20px "Barlow Condensed",sans-serif;padding:0}
 .sync.on::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#5fe39a;margin-right:6px}
 .sync.off{background:#ffd24d;color:#151515}
 .xbtn{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.4)}
-#xdlg{width:min(640px,100%)}
+#xdlg,#mdlg{width:min(640px,100%)}
 .xsec{border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;background:var(--soft)}
 .xsec h3{margin-bottom:6px}
 .pin{letter-spacing:.4em;font-size:20px;max-width:12em;text-align:center}
@@ -169,7 +169,7 @@ footer{color:var(--mut);font-size:14px}
  <div class="wrap">
   <div class="top">
    <h1 class="brand">GUARDIAN<span>Keuangan</span></h1>
-   <span id="today" style="margin-left:auto;opacity:.85;font-weight:500"></span><span id="sync" class="sync">Memuat…</span><button type="button" class="btn sm xbtn" id="xopen">Ekspor / Impor</button>
+   <span id="today" style="margin-left:auto;opacity:.85;font-weight:500"></span><span id="sync" class="sync">Memuat…</span><button type="button" class="btn sm xbtn hide" id="mopen">Anggota</button><button type="button" class="btn sm xbtn" id="xopen">Ekspor / Impor</button>
   </div>
   <nav id="nav" aria-label="Menu"><a href="#ringkasan"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/><rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="16" width="7" height="5" rx="2"/></svg></span><b>Ringkasan</b><small id="ns-ringkasan">&nbsp;</small></a><a href="#order"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 3 6l2 4 3-1v12h8V9l3 1 2-4-5-3c-.6 1.5-2.1 2.5-4 2.5S8.6 4.5 8 3z"/></svg></span><b>Order</b><small id="ns-order">&nbsp;</small></a><a href="#kas"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M2 10h20M16 15h2"/><path d="M6 6V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1"/></svg></span><b>Kas</b><small id="ns-kas">&nbsp;</small></a><a href="#laporan"><span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18"/><rect x="5" y="11" width="3" height="7" rx="1"/><rect x="10.5" y="6" width="3" height="12" rx="1"/><rect x="16" y="9" width="3" height="9" rx="1"/></svg></span><b>Laporan</b><small id="ns-laporan">&nbsp;</small></a></nav>
   <div class="score" id="score"><div><span class="lbl">Memuat data…</span></div></div>
@@ -227,6 +227,12 @@ footer{color:var(--mut);font-size:14px}
 </main>
 <footer class="band"><div class="wrap"><div id="store">Menyimpan…</div><div style="margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">Masuk sebagai <b id="who"></b><button type="button" class="btn sm" id="logout">Keluar</button></div></div></footer>
 
+<dialog id="mdlg"><div class="dh"><h2>Anggota</h2><button type="button" class="btn sm" id="mclose">Tutup</button></div><div style="padding:18px">
+ <div class="xsec"><h3>Tambah anggota</h3><p class="note" style="margin:0">Masukkan email Google partner atau admin. Mereka langsung bisa membuka dan mengisi data.</p>
+  <div class="xrow"><div><label for="m-email">Email Google</label><input id="m-email" type="email" autocomplete="off" placeholder="nama@gmail.com"></div><button type="button" class="btn pri" id="madd">Tambah</button></div></div>
+ <div class="xsec"><h3>Permintaan akses</h3><p class="note" style="margin:0">Orang yang sudah login tapi belum terdaftar.</p><ul class="list" id="mreq"></ul></div>
+ <div class="xsec"><h3>Punya akses</h3><ul class="list" id="mlist"></ul></div>
+</div></dialog>
 <dialog id="xdlg"><div class="dh"><h2>Ekspor & impor data</h2><button type="button" class="btn sm" id="xclose">Tutup</button></div><div id="xbody" style="padding:18px"></div></dialog>
 <dialog id="dlg"><form method="dialog" id="of" novalidate></form></dialog>
 <div class="toast" id="toast" role="status"></div>
@@ -559,18 +565,47 @@ else{
  firebase.initializeApp(FB);const auth=firebase.auth();db=firebase.firestore();
  db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
  auth.getRedirectResult().catch(e=>showLogin('Gagal masuk: '+(e.message||'')+' ('+e.code+')'));
- auth.onAuthStateChanged(u=>{unsubs.forEach(f=>f());unsubs=[];clearTimeout(lt);
-  if(!u){mode='loading';real={orders:[],kas:[],pengaturan:[],bagihasil:[]};orders=[];kas=[];showLogin();return}
-  $('#login').classList.add('hide');$('#who').textContent=u.email||(u.providerData||[]).map(x=>x.email).find(Boolean)||u.uid;
-  loaded={orders:false,kas:false};mode='loading';
+ const OWNER='mohamad922@guru.smk.belajar.id';
+ let dataUnsubs=[],members=[],reqs=[],isOwner=false;
+ const emOf=u=>(u.email||(u.providerData||[]).map(x=>x.email).find(Boolean)||'').toLowerCase();
+ const stopData=()=>{dataUnsubs.forEach(f=>f());dataUnsubs=[];clearTimeout(lt)};
+ function startData(u){if(dataUnsubs.length)return;
+  $('#login').classList.add('hide');loaded={orders:false,kas:false};mode='loading';
   lt=setTimeout(()=>{if(mode==='loading'&&auth.currentUser){mode='db';offline=true;apply()}},6000);
-  const sub=col=>unsubs.push(db.collection(col).onSnapshot({includeMetadataChanges:true},s=>{
+  const sub=col=>dataUnsubs.push(db.collection(col).onSnapshot({includeMetadataChanges:true},s=>{
     real[col]=s.docs.map(x=>x.data());offline=s.metadata.fromCache;
     if(!s.metadata.fromCache&&col in loaded)loaded[col]=true;
     if(loaded.orders&&loaded.kas&&mode==='loading'){clearTimeout(lt);mode='db'}
     if(mode==='db')apply()},
-   e=>{if(e.code==='permission-denied'){{const em=u.email||(u.providerData||[]).map(x=>x.email).find(Boolean)||'';showLogin('Berhasil login sebagai '+(em||'(email tidak terkirim)')+', tapi akun ini belum diizinkan membuka data.'+(u.email?' Cek aturan Firestore sudah di-Publish dengan email ini.':' Firebase tidak mengirim email akun ini; lihat PANDUAN bagian User account linking.')+' ID akun: '+u.uid)}$('#lout2').classList.remove('hide')}else toast('Koneksi database bermasalah: '+e.code)}));
-  ['orders','kas','pengaturan','bagihasil'].forEach(sub)});
+   e=>{if(e.code==='permission-denied'){stopData();waiting(u)}else toast('Koneksi database bermasalah: '+e.code)}));
+  ['orders','kas','pengaturan','bagihasil'].forEach(sub)}
+ function waiting(u){const em=emOf(u);
+  if(!em){showLogin('Firebase tidak mengirim email akun ini. Di Firebase → Authentication → Settings → User account linking, pilih "Link accounts that use the same email". ID akun: '+u.uid);$('#lout2').classList.remove('hide');return}
+  showLogin('Akun '+em+' belum disetujui pemilik. Permintaan akses sudah dikirim. Halaman ini terbuka otomatis setelah disetujui.');$('#lout2').classList.remove('hide');
+  db.collection('permintaan').doc(em).set({email:em,nama:u.displayName||'',waktu:new Date().toISOString()}).catch(()=>{})}
+ function drawMembers(){$('#mopen').textContent='Anggota'+(reqs.length?` (${reqs.length})`:'');
+  if(!$('#mdlg').open)return;
+  $('#mreq').innerHTML=reqs.length?reqs.map(r=>`<li><div><div class="t">${esc(r.nama||r.email)}</div><div class="s">${esc(r.email)} · ${tgl((r.waktu||'').slice(0,10))}</div></div><div class="r" style="display:flex;gap:6px"><button type="button" class="btn sm pri" data-ok="${esc(r.email)}">Setujui</button><button type="button" class="btn sm" data-no="${esc(r.email)}">Tolak</button></div></li>`).join(''):'<li class="s">Tidak ada permintaan.</li>';
+  $('#mlist').innerHTML=`<li><div><div class="t">${esc(OWNER)}</div><div class="s">Pemilik</div></div><div class="r"></div></li>`+members.map(m=>`<li><div><div class="t">${esc(m.nama||m.email)}</div><div class="s">${esc(m.email)}${m.ditambah?' · sejak '+tgl(m.ditambah.slice(0,10)):''}</div></div><div class="r"><button type="button" class="btn sm danger" data-rm="${esc(m.email)}">Cabut akses</button></div></li>`).join('')}
+ async function addMember(em,nama){em=em.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){toast('Email tidak valid');return}if(em===OWNER){toast('Itu email pemilik');return}
+  await db.collection('anggota').doc(em).set({email:em,nama:nama||'',ditambah:new Date().toISOString()});await db.collection('permintaan').doc(em).delete().catch(()=>{});toast('Akses diberikan ke '+em)}
+ $('#mopen').addEventListener('click',()=>{$('#mdlg').showModal();drawMembers()});
+ $('#mclose').addEventListener('click',()=>$('#mdlg').close());
+ $('#madd').addEventListener('click',async()=>{try{await addMember($('#m-email').value);$('#m-email').value=''}catch(e){toast('Gagal: '+e.code)}});
+ $('#mdlg').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;try{
+  if(b.dataset.ok){const r=reqs.find(x=>x.email===b.dataset.ok);await addMember(b.dataset.ok,r?.nama)}
+  if(b.dataset.no){await db.collection('permintaan').doc(b.dataset.no).delete();toast('Permintaan ditolak')}
+  if(b.dataset.rm){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Yakin? Klik lagi';return}await db.collection('anggota').doc(b.dataset.rm).delete();toast('Akses dicabut')}
+ }catch(err){toast('Gagal: '+(err.code||err.message))}});
+ auth.onAuthStateChanged(u=>{unsubs.forEach(f=>f());unsubs=[];stopData();members=[];reqs=[];
+  if(!u){isOwner=false;$('#mopen').classList.add('hide');mode='loading';real={orders:[],kas:[],pengaturan:[],bagihasil:[]};orders=[];kas=[];showLogin();return}
+  const em=emOf(u);$('#who').textContent=em||u.uid;isOwner=em===OWNER;$('#mopen').classList.toggle('hide',!isOwner);
+  if(isOwner){startData(u);
+   unsubs.push(db.collection('anggota').onSnapshot(s=>{members=s.docs.map(x=>x.data()).sort((a,b)=>a.email.localeCompare(b.email));drawMembers()},()=>{}));
+   unsubs.push(db.collection('permintaan').onSnapshot(s=>{reqs=s.docs.map(x=>x.data());drawMembers()},()=>{}));return}
+  if(!em){waiting(u);return}
+  showLogin('Memeriksa akses…');
+  unsubs.push(db.collection('anggota').doc(em).onSnapshot(s=>{if(s.exists)startData(u);else{stopData();mode='loading';real={orders:[],kas:[],pengaturan:[],bagihasil:[]};waiting(u)}},()=>waiting(u)))});
  $('#gbtn').addEventListener('click',()=>{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
  auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
  auth.signInWithPopup(p).then(r=>{$('#login-msg').textContent=r.user?'Berhasil masuk sebagai '+r.user.email+'. Memuat data…':''}).catch(e=>{const m={'auth/popup-blocked':'Pop-up diblokir browser. Izinkan pop-up untuk situs ini, lalu klik lagi.','auth/popup-closed-by-user':'Jendela login ditutup sebelum selesai. Coba lagi.','auth/cancelled-popup-request':'','auth/unauthorized-domain':'Domain '+location.hostname+' belum ada di Firebase → Authentication → Settings → Authorized domains.','auth/operation-not-allowed':'Login Google belum diaktifkan di Firebase → Authentication → Sign-in method.','auth/network-request-failed':'Koneksi internet bermasalah. Coba lagi.'};$('#login-msg').textContent=(e.code in m?m[e.code]:'Gagal masuk: '+(e.message||''))+(e.code?' ('+e.code+')':'')})});
