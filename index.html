@@ -268,7 +268,10 @@ let offline=false,orders=[],kas=[],demo=false,mode='loading',db=null,ed=null,loa
 const SET=()=>({a:'Partner 1',b:'Partner 2',...(real.pengaturan.find(x=>x.id==='bagi')||{})});
 const isNonOp=k=>NONOP.includes(k.kat)||!!k.partner;
 const cadOn=m=>{const x=real.bagihasil.find(b=>b.id===m);return x?x.cad!==false:true};
-function bagi(m,r){const cad=cadOn(m),base=Math.max(r.bersih,0),pa=cad?.45:.5;return{cad,base,a:base*pa,b:base*pa,d:cad?base*.1:0,pct:cad?'45%':'50%'}}
+const ordCad=o=>o.dana!=null?o.dana!==false:cadOn((o.tglSelesai||o.deadline||'').slice(0,7));
+function bagi(m,r){const rows=r.done.map(o=>{const c=calc(o),cad=ordCad(o),d=cad?Math.max(c.laba,0)*.1:0;return{o,laba:c.laba,cad,d}});
+ const base=Math.max(r.bersih,0),d=Math.min(sum(rows,x=>x.d),base),a=(base-d)/2,nc=rows.filter(x=>x.cad).length;
+ return{rows,cad:d>0,base,a,b:a,d,pct:!base?'-':!d?'50%':(Math.round(a/base*1000)/10).toLocaleString('id-ID')+'%',pd:base&&d?(Math.round(d/base*1000)/10).toLocaleString('id-ID')+'%':'',skema:!rows.length?'-':nc===rows.length?'45 : 45 : 10':nc?'campuran':'50 : 50'}}
 
 /* ---------- contoh data (tidak disimpan) ---------- */
 function sample(){
@@ -374,9 +377,12 @@ function renderBagi(m,r){const S=SET(),g=bagi(m,r);
  $('#bagi').innerHTML=`<h3>Bagi hasil ${bulan(m)}</h3>
  <div class="grid2"><div>
   <div class="f3" style="margin-bottom:12px"><div><label for="bh-a">Partner 1</label><input id="bh-a" value="${esc(S.a)}"></div><div><label for="bh-b">Partner 2</label><input id="bh-b" value="${esc(S.b)}"></div></div>
-  <label style="display:flex;gap:10px;align-items:center;font-size:16px;font-weight:500;margin-bottom:12px"><input type="checkbox" id="bh-cad" style="width:22px;min-height:22px;flex:none" ${g.cad?'checked':''}> Sisihkan 10% untuk dana usaha bulan ini (45 : 45 : 10). Kalau tidak dicentang, dibagi 50 : 50.</label>
+  <p class="note" style="margin:0 0 12px">Dana usaha 10% diatur <b>per order</b> (centang di form order). Order yang dicentang: laba order itu dibagi 45 : 45 : 10. Yang tidak: 50 : 50. Biaya operasional bulanan ditanggung rata berdua.</p>
+  ${g.rows.length?`<div class="scroll" style="margin-bottom:14px"><table><thead><tr><th>Order</th><th class="n">Laba</th><th>Skema</th><th class="n">Dana usaha</th></tr></thead><tbody>
+   ${g.rows.map(x=>`<tr data-o="${esc(x.o.id)}"><td><b>${esc(x.o.kode)}</b><div class="note">${esc(x.o.tim)}</div></td><td class="n">${rp(x.laba)}</td><td>${x.cad?'45 : 45 : 10':'50 : 50'}</td><td class="n">${rp(x.d)}</td></tr>`).join('')}
+  </tbody></table></div>`:''}
   <div class="scroll"><table><thead><tr><th>Bagian</th><th class="n">Porsi</th><th class="n">Nominal</th></tr></thead><tbody>
-   ${row(S.a,g.pct,g.a)}${row(S.b,g.pct,g.b)}${g.cad?row('Dana usaha','10%',g.d,'tetap di kas Guardian'):''}
+   ${row(S.a,g.pct,g.a)}${row(S.b,g.pct,g.b)}${g.cad?row('Dana usaha',g.pd,g.d,'tetap di kas Guardian'):''}
   </tbody><tfoot><tr><td>Laba bersih dibagi</td><td></td><td class="n">${rp(g.base)}</td></tr></tfoot></table></div>
   ${r.bersih<0?`<p class="warn">Bulan ini rugi ${rp(-r.bersih)}, jadi tidak ada yang dibagi.</p>`:''}
  </div><div>
@@ -402,10 +408,11 @@ function nextKode(){const ym=today().slice(2,7).replace('-','');const n=orders.f
 function openOrder(id){const o=orders.find(x=>x.id===id);ed=o?JSON.parse(JSON.stringify(o)):{id:uid(),kode:nextKode(),tim:'',pic:'',wa:'',tgl:today(),deadline:addDays(today(),14),status:'Desain',items:[{nama:'Setelan jersey + celana',qty:'',harga:''}],diskon:0,size:{},nama:'',biaya:['Kain','Sublim / print','Jahit','Packaging'].map(n=>({nama:n,vendor:'',per:'',nominal:'',dibayar:false,akun:'Bank',tglBayar:''})),bayar:[],cat:''};ed._new=!o;drawEd();$('#dlg').showModal()}
 const f=(k,v,lab,t='text',x='')=>`<div><label for="e-${k.replace(/\./g,'-')}">${lab}</label><input id="e-${k.replace(/\./g,'-')}" data-k="${k}" type="${t}" value="${esc(v)}" ${t==='number'?'min="0" inputmode="numeric"':''} ${x}></div>`;
 const sel=(k,v,a,lab)=>`<div><label for="e-${k.replace(/\./g,'-')}">${lab}</label><select id="e-${k.replace(/\./g,'-')}" data-k="${k}">${opts(a,v)}</select></div>`;
-function drawEd(){const o=ed;
+function drawEd(){const o=ed;if(o.dana==null)o.dana=ordCad(o);
  $('#of').innerHTML=`<div class="dh"><h2>${o._new?'Order baru':esc(o.kode)}</h2><button class="btn sm" value="cancel" formnovalidate>Tutup</button></div>
  <div class="db"><div>
   <div class="f3">${f('tim',o.tim,'Nama tim','text','required')}${f('pic',o.pic,'PIC / pemesan')}${f('wa',o.wa,'No. WhatsApp','tel')}${f('tgl',o.tgl,'Tanggal order','date')}${f('deadline',o.deadline,'Deadline','date')}${sel('status',o.status,STAT,'Status')}</div>
+  <label style="display:flex;gap:10px;align-items:center;font-weight:500;margin:4px 0 14px"><input type="checkbox" data-k="dana" style="width:20px;min-height:20px;flex:none" ${o.dana?'checked':''}> Sisihkan 10% laba order ini untuk dana usaha (45 : 45 : 10). Tidak dicentang = 50 : 50.</label>
   <fieldset><legend>Item & harga jual</legend><p class="note" style="margin:0">Harga diisi manual per order.</p>
    ${(o.items||[]).map((it,i)=>`<div class="row ri">${f(`items.${i}.nama`,it.nama,'Produk')}${f(`items.${i}.qty`,it.qty,'Pcs','number')}${f(`items.${i}.harga`,it.harga,'Harga / pcs','number','step="1000"')}<button type="button" class="btn x" data-del="items.${i}" aria-label="Hapus item">×</button></div>`).join('')}
    <div class="tools" style="margin:10px 0 0"><button type="button" class="btn sm" data-add="items">+ Item</button><div style="flex:0 1 12em">${f('diskon',o.diskon,'Diskon (Rp)','number','step="1000"')}</div></div>
@@ -478,12 +485,11 @@ document.addEventListener('click',e=>{const d=e.target.closest('[data-delk]');if
  const r=e.target.closest('[data-o]');if(r&&!e.target.closest('a'))openOrder(r.dataset.o)});
 $('#newOrder').addEventListener('click',()=>openOrder(null));
 $('#bagi').addEventListener('change',e=>{const id=e.target.id;
- if(id==='bh-a'||id==='bh-b'){const S=SET();const v=e.target.value.trim()||(id==='bh-a'?'Partner 1':'Partner 2');put('pengaturan',{id:'bagi',a:id==='bh-a'?v:S.a,b:id==='bh-b'?v:S.b});toast('Nama partner tersimpan')}
- if(id==='bh-cad'){put('bagihasil',{id:$('#lm').value,cad:e.target.checked});toast(e.target.checked?'Dibagi 45 : 45 : 10':'Dibagi 50 : 50')}});
+ if(id==='bh-a'||id==='bh-b'){const S=SET();const v=e.target.value.trim()||(id==='bh-a'?'Partner 1':'Partner 2');put('pengaturan',{id:'bagi',a:id==='bh-a'?v:S.a,b:id==='bh-b'?v:S.b});toast('Nama partner tersimpan')}});
 $('#q').addEventListener('input',renderOrders);$('#fs').addEventListener('change',renderOrders);
 $('#km').addEventListener('change',renderKas);$('#ka').addEventListener('change',renderKas);$('#lm').addEventListener('change',renderLap);
 $('#copy').addEventListener('click',async()=>{const m=$('#lm').value,r=report(m);
- const txt=[`Laporan Guardian ${bulan(m)}`,`Penjualan (${r.done.length} order): ${rp(r.jual)}`,`HPP: ${rp(r.hpp)}`,`Laba kotor: ${rp(r.kotor)}`,...Object.entries(r.op).map(([k,v])=>`- ${k}: ${rp(v)}`),`Laba bersih: ${rp(r.bersih)}`,`Prive: ${rp(r.prive)}`,'',...(()=>{const S=SET(),g=bagi(m,r);return[`Bagi hasil (${g.cad?'45:45:10':'50:50'}):`,`- ${S.a}: ${rp(g.a)}`,`- ${S.b}: ${rp(g.b)}`,...(g.cad?[`- Dana usaha: ${rp(g.d)}`]:[]),'']})(),...r.done.map(o=>{const c=calc(o);return `${o.kode} ${o.tim}: ${rp(c.total)}, laba ${rp(c.laba)} (${Math.round(c.margin*100)}%)`})].join('\n');
+ const txt=[`Laporan Guardian ${bulan(m)}`,`Penjualan (${r.done.length} order): ${rp(r.jual)}`,`HPP: ${rp(r.hpp)}`,`Laba kotor: ${rp(r.kotor)}`,...Object.entries(r.op).map(([k,v])=>`- ${k}: ${rp(v)}`),`Laba bersih: ${rp(r.bersih)}`,`Prive: ${rp(r.prive)}`,'',...(()=>{const S=SET(),g=bagi(m,r);return[`Bagi hasil (${g.skema}):`,`- ${S.a}: ${rp(g.a)}`,`- ${S.b}: ${rp(g.b)}`,...(g.cad?[`- Dana usaha: ${rp(g.d)}`]:[]),'']})(),...r.done.map(o=>{const c=calc(o);return `${o.kode} ${o.tim}: ${rp(c.total)}, laba ${rp(c.laba)} (${Math.round(c.margin*100)}%)`})].join('\n');
  try{await navigator.clipboard.writeText(txt);toast('Laporan disalin')}catch(e){toast('Tidak bisa menyalin di sini')}});
 window.addEventListener('hashchange',route);route();{const d=new Date();$('#today').textContent=d.getDate()+' '+BULAN[d.getMonth()]+' '+d.getFullYear()}
 
@@ -532,8 +538,9 @@ function pdfMonth(m){const r=report(m),g=bagi(m,r),S=SET(),d=pdfDoc('Laporan Bul
  pdfSec(d,'Order selesai');
  const od=r.done.map(o=>{const c=calc(o);return[o.kode,o.tim,c.qty,pr(c.total),pr(c.hpp),pr(c.laba),pct(c.margin)]});
  pdfTab(d,['Kode','Tim','Pcs','Penjualan','HPP','Laba','Margin'],od,{num:[2,3,4,5,6],empty:'Belum ada order selesai di bulan ini.',foot:od.length?[['Total','',sum(r.done,o=>calc(o).qty),pr(r.jual),pr(r.hpp),pr(r.kotor),r.jual?pct(r.kotor/r.jual):'0%']]:null});
- pdfSec(d,'Bagi hasil',g.cad?'Skema 45 : 45 : 10 (10% disisihkan untuk dana usaha).':'Skema 50 : 50.');
- pdfTab(d,['Bagian','Porsi','Nominal'],r.bersih>0?[[S.a,g.pct,pr(g.a)],[S.b,g.pct,pr(g.b)],...(g.cad?[['Dana usaha (tetap di kas)','10%',pr(g.d)]]:[])]:[],{num:[1,2],empty:r.bersih<0?'Bulan ini rugi '+pr(-r.bersih)+', tidak ada yang dibagi.':'Tidak ada laba untuk dibagi.',foot:r.bersih>0?[['Laba bersih dibagi','',pr(g.base)]]:null});
+ pdfSec(d,'Bagi hasil','Dana usaha 10% diatur per order. Biaya operasional bulanan ditanggung rata berdua.');
+ if(g.rows.length)pdfTab(d,['Order','Tim','Laba order','Skema','Dana usaha'],g.rows.map(x=>[x.o.kode,x.o.tim,pr(x.laba),x.cad?'45 : 45 : 10':'50 : 50',pr(x.d)]),{num:[2,4],foot:[['Total','','','',pr(sum(g.rows,x=>x.d))]]});
+ pdfTab(d,['Bagian','Porsi','Nominal'],r.bersih>0?[[S.a,g.pct,pr(g.a)],[S.b,g.pct,pr(g.b)],...(g.cad?[['Dana usaha (tetap di kas)',g.pd,pr(g.d)]]:[])]:[],{num:[1,2],empty:r.bersih<0?'Bulan ini rugi '+pr(-r.bersih)+', tidak ada yang dibagi.':'Tidak ada laba untuk dibagi.',foot:r.bersih>0?[['Laba bersih dibagi','',pr(g.base)]]:null});
  const L=ledger().filter(x=>x.tgl.slice(0,7)===m).sort((a,b)=>a.tgl.localeCompare(b.tgl));
  pdfSec(d,'Arus kas bulan ini');
  const ti=sum(L.filter(x=>x.dir>0),x=>x.nom),to=sum(L.filter(x=>x.dir<0),x=>x.nom);
@@ -559,7 +566,7 @@ function pdfOrder(o){const c=calc(o),d=pdfDoc('Laporan Order',o.kode+' - '+o.tim
  const by=(o.bayar||[]).map(b=>[tgl(b.tgl),b.ket||'-',b.akun||'-',pr(b.nominal)]);
  pdfTab(d,['Tanggal','Keterangan','Masuk ke','Nominal'],by,{num:[3],empty:'Belum ada pembayaran.',foot:[['Total dibayar','','',pr(c.paid)],['Sisa tagihan','','',{content:pr(c.sisa),styles:{textColor:c.sisa>0?PC.red:PC.ok}}]]});
  pdfSec(d,'Ringkasan laba');
- pdfTab(d,null,[['Total tagihan',pr(c.total)],['HPP',pr(-c.hpp)],[{content:'Laba',styles:{fontStyle:'bold'}},{content:pr(c.laba)+'  ('+pct(c.margin)+')',styles:{fontStyle:'bold',textColor:c.laba<0?PC.red:PC.ink}}]],{num:[1],cs:{0:{cellWidth:120}}});
+ pdfTab(d,null,[['Total tagihan',pr(c.total)],['HPP',pr(-c.hpp)],[{content:'Laba',styles:{fontStyle:'bold'}},{content:pr(c.laba)+'  ('+pct(c.margin)+')',styles:{fontStyle:'bold',textColor:c.laba<0?PC.red:PC.ink}}],...(()=>{const cd=ordCad(o),L=Math.max(c.laba,0),dd=cd?L*.1:0,S=SET();return[[{content:'Skema bagi hasil',styles:{textColor:PC.mut}},{content:cd?'45 : 45 : 10':'50 : 50',styles:{textColor:PC.mut}}],['   '+S.a,pr((L-dd)/2)],['   '+S.b,pr((L-dd)/2)],...(cd?[['   Dana usaha',pr(dd)]]:[])]})()],{num:[1],cs:{0:{cellWidth:120}}});
  const nm=String(o.nama||'').split('\n').map(x=>x.trim()).filter(Boolean);
  if(nm.length){pdfSec(d,'Nama & nomor punggung',nm.length+' baris');const rows=[];for(let i=0;i<nm.length;i+=3)rows.push([nm[i]||'',nm[i+1]||'',nm[i+2]||'']);pdfTab(d,null,rows,{eq:3})}
  if(o.cat){pdfSec(d,'Catatan');pdfTab(d,null,[[o.cat]],{})}
