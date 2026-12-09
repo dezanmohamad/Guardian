@@ -163,7 +163,7 @@ footer{color:var(--mut);font-size:14px}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').querySelector('thead tr')?.cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<div id="login" class="login hide"><div class="lcard"><div class="brand" style="color:#c8102e">GUARDIAN<span style="color:#151515">Keuangan</span></div><p>Masuk dengan akun Google yang sudah diizinkan untuk membuka data keuangan Guardian.</p><button type="button" class="btn pri" id="gbtn" style="width:100%">Masuk dengan Google</button><p id="login-msg" class="warn" role="alert"></p></div></div>
+<div id="login" class="login hide"><div class="lcard"><div class="brand" style="color:#c8102e">GUARDIAN<span style="color:#151515">Keuangan</span></div><p>Masuk dengan akun Google yang sudah diizinkan untuk membuka data keuangan Guardian.</p><button type="button" class="btn pri" id="gbtn" style="width:100%">Masuk dengan Google</button><p id="login-msg" class="warn" role="alert"></p><button type="button" class="btn sm hide" id="lout2">Ganti akun</button></div></div>
 <div id="demo" class="demo band hide" style="padding-block:10px"><div class="wrap"><span><b>Contoh data.</b> Semua angka di bawah hanya contoh dan belum tersimpan. Begitu Anda menyimpan order atau transaksi pertama, contoh ini hilang.</span></div></div>
 <header class="band">
  <div class="wrap">
@@ -558,7 +558,7 @@ if(!window.firebase){mode='local';loadLocal();apply();toast('Firebase gagal dimu
 else{
  firebase.initializeApp(FB);const auth=firebase.auth();db=firebase.firestore();
  db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
- auth.getRedirectResult().catch(e=>showLogin('Gagal masuk: '+(e.message||e.code)));
+ auth.getRedirectResult().catch(e=>showLogin('Gagal masuk: '+(e.message||'')+' ('+e.code+')'));
  auth.onAuthStateChanged(u=>{unsubs.forEach(f=>f());unsubs=[];clearTimeout(lt);
   if(!u){mode='loading';real={orders:[],kas:[],pengaturan:[],bagihasil:[]};orders=[];kas=[];showLogin();return}
   $('#login').classList.add('hide');$('#who').textContent=u.email||'';
@@ -569,11 +569,13 @@ else{
     if(!s.metadata.fromCache&&col in loaded)loaded[col]=true;
     if(loaded.orders&&loaded.kas&&mode==='loading'){clearTimeout(lt);mode='db'}
     if(mode==='db')apply()},
-   e=>{if(e.code==='permission-denied'){auth.signOut();showLogin('Email '+(u.email||'')+' belum diizinkan. Tambahkan email ini di aturan Firestore (lihat PANDUAN).')}else toast('Koneksi database bermasalah: '+e.code)}));
+   e=>{if(e.code==='permission-denied'){showLogin('Berhasil login sebagai '+(u.email||'')+', tapi email ini belum diizinkan membuka data. Cek aturan Firestore (Firestore Database → Rules) sudah di-Publish dengan email ini.');$('#lout2').classList.remove('hide')}else toast('Koneksi database bermasalah: '+e.code)}));
   ['orders','kas','pengaturan','bagihasil'].forEach(sub)});
  $('#gbtn').addEventListener('click',()=>{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
-  auth.signInWithPopup(p).catch(e=>{if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/cancelled-popup-request'].includes(e.code))auth.signInWithRedirect(p);else if(e.code!=='auth/popup-closed-by-user')$('#login-msg').textContent='Gagal masuk: '+(e.message||e.code)})});
+ auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
+ auth.signInWithPopup(p).then(r=>{$('#login-msg').textContent=r.user?'Berhasil masuk sebagai '+r.user.email+'. Memuat data…':''}).catch(e=>{const m={'auth/popup-blocked':'Pop-up diblokir browser. Izinkan pop-up untuk situs ini, lalu klik lagi.','auth/popup-closed-by-user':'Jendela login ditutup sebelum selesai. Coba lagi.','auth/cancelled-popup-request':'','auth/unauthorized-domain':'Domain '+location.hostname+' belum ada di Firebase → Authentication → Settings → Authorized domains.','auth/operation-not-allowed':'Login Google belum diaktifkan di Firebase → Authentication → Sign-in method.','auth/network-request-failed':'Koneksi internet bermasalah. Coba lagi.'};$('#login-msg').textContent=(e.code in m?m[e.code]:'Gagal masuk: '+(e.message||''))+(e.code?' ('+e.code+')':'')})});
  $('#logout').addEventListener('click',()=>auth.signOut());
+ $('#lout2').addEventListener('click',()=>{$('#lout2').classList.add('hide');auth.signOut()});
 }
 }
 </script>
