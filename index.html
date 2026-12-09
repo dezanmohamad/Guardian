@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="description" content="Aplikasi keuangan untuk usaha jersey custom: mencatat order tim, DP dan pelunasan, rincian ukuran, biaya produksi vendor (HPP), kas masuk dan keluar, utang vendor, piutang, laporan laba rugi bulanan, bagi hasil antar partner, serta ekspor dan impor data yang dikunci kode konfirmasi. Tampilan papan skor merah dengan angka besar bergaya jersey. Mirip aplikasi pembukuan UMKM atau buku kas konveksi.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,800;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* VOICE work: buku kas usaha jersey, rapi dan padat
    IDEA papan skor pertandingan + angka punggung jersey
@@ -278,9 +278,10 @@ footer{color:var(--mut);font-size:14px}
 <dialog id="dlg"><form method="dialog" id="of" novalidate></form></dialog>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -452,7 +453,7 @@ function renderNav(){const L=ledger(),m=today().slice(0,7),r=report(m);
  $('#ns-laporan').textContent='Laba '+BLN[+m.slice(5)-1]+' '+rp(r.bersih)}
 function route(){const v=(location.hash.slice(1)||'ringkasan');const ok=['ringkasan','order','kas','laporan','aset'].includes(v)?v:'ringkasan';document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('hide',s.id!=='v-'+ok));document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+ok));$('#score').classList.toggle('hide',ok!=='ringkasan')}
 function render(){if(mode==='loading')return;fillKat();renderNav();$('#demo').classList.toggle('hide',!demo);renderScore();renderHome();renderOrders();renderKas();renderLap();renderAset();
- const sy=mode==='db'&&!offline;$('#sync').textContent=mode!=='db'?'Hanya di browser ini':offline?'Offline, sinkron nanti':'Tersinkron';$('#sync').className='sync '+(sy?'on':'off');$('#sync').title=sy?'Data tersimpan di Firebase, sama di semua perangkat':'Perubahan dikirim otomatis saat internet tersambung.';
+ const sy=mode==='db'&&!offline;$('#sync').textContent=mode!=='db'?'Hanya di browser ini':offline?(navigator.onLine?'Menyinkron…':'Offline, sinkron nanti'):'Tersinkron';$('#sync').className='sync '+(sy?'on':'off');$('#sync').title=sy?'Data tersimpan di Firebase, sama di semua perangkat':'Perubahan dikirim otomatis saat internet tersambung.';
  $('#store').textContent=mode==='db'?'Data tersimpan di Firebase dan sama di semua perangkat yang login dengan email yang diizinkan.':'Data tersimpan di browser ini saja.'}
 
 /* ---------- editor order ---------- */
@@ -520,7 +521,9 @@ $('#dlg').addEventListener('close',()=>{ed=null});
 const LS='guardian-keuangan-v1';
 function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){real.orders=j.orders||[];real.kas=j.kas||[];real.pengaturan=j.pengaturan||[];real.bagihasil=j.bagihasil||[]}}catch(e){}}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(real))}catch(e){toast('Browser menolak menyimpan data')}}
-function apply(){demo=false;orders=real.orders;kas=real.kas;render()}
+const CK='guardian-cache-v1';let curEm='',ckT=null;
+function apply(){demo=false;orders=real.orders;kas=real.kas;render();if(mode==='db'&&curEm){clearTimeout(ckT);ckT=setTimeout(()=>{try{localStorage.setItem(CK,JSON.stringify({em:curEm,real}))}catch(e){}},400)}}
+const dropCache=()=>{try{localStorage.removeItem(CK)}catch(e){}};
 async function put(col,obj){const a=real[col],i=a.findIndex(x=>x.id===obj.id);if(i>=0)a[i]=obj;else a.push(obj);apply();
  if(mode==='db'){try{await db.collection(col).doc(obj.id).set(obj)}catch(e){toast('Gagal menyimpan, coba lagi')}}else saveLocal()}
 async function del(col,id){real[col]=real[col].filter(x=>x.id!==id);apply();
@@ -765,11 +768,12 @@ function showOut(f){$('#x-out').value=f.data;$('#x-out').classList.remove('hide'
 const FB={apiKey:"AIzaSyCQZcUmgWKcfmZZTlEouewmxDjnJypo9D0",authDomain:"guardian-e1115.firebaseapp.com",projectId:"guardian-e1115",storageBucket:"guardian-e1115.firebasestorage.app",messagingSenderId:"737692802661",appId:"1:737692802661:web:23b039042ce964e248b08c"};
 let unsubs=[],lt=null;
 function showLogin(msg){$('#login').classList.remove('hide');$('#login-msg').textContent=msg||''}
+(()=>{try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(c&&c.em&&c.real){curEm=c.em;real={orders:[],kas:[],pengaturan:[],bagihasil:[],...c.real};mode='db';offline=true;$('#who').textContent=c.em;apply()}}catch(e){}})();
+window.addEventListener('DOMContentLoaded',()=>{
 if(!window.firebase){mode='local';loadLocal();apply();toast('Firebase gagal dimuat. Data sementara disimpan di browser ini.')}
 else{
  firebase.initializeApp(FB);const auth=firebase.auth();db=firebase.firestore();
  db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
- auth.getRedirectResult().catch(e=>showLogin('Gagal masuk: '+(e.message||'')+' ('+e.code+')'));
  const OWNER='mohamad922@guru.smk.belajar.id';
  let dataUnsubs=[],members=[],reqs=[],isOwner=false;
  const emOf=u=>(u.email||(u.providerData||[]).map(x=>x.email).find(Boolean)||'').toLowerCase();
@@ -780,9 +784,9 @@ else{
   const sub=col=>dataUnsubs.push(db.collection(col).onSnapshot({includeMetadataChanges:true},s=>{
     real[col]=s.docs.map(x=>x.data());offline=s.metadata.fromCache;
     if(!s.metadata.fromCache&&col in loaded)loaded[col]=true;
-    if(loaded.orders&&loaded.kas&&mode==='loading'){clearTimeout(lt);mode='db'}
+    if(col in loaded)loaded[col]=loaded[col]||'c';if(loaded.orders&&loaded.kas&&mode==='loading'){clearTimeout(lt);mode='db'}
     if(mode==='db')apply()},
-   e=>{if(e.code==='permission-denied'){stopData();waiting(u)}else toast('Koneksi database bermasalah: '+e.code)}));
+   e=>{if(e.code==='permission-denied'){stopData();dropCache();mode='loading';real={orders:[],kas:[],pengaturan:[],bagihasil:[]};orders=[];kas=[];waiting(u)}else toast('Koneksi database bermasalah: '+e.code)}));
   ['orders','kas','pengaturan','bagihasil'].forEach(sub)}
  function waiting(u){const em=emOf(u);
   if(!em){showLogin('Firebase tidak mengirim email akun ini. Di Firebase → Authentication → Settings → User account linking, pilih "Link accounts that use the same email". ID akun: '+u.uid);$('#lout2').classList.remove('hide');return}
@@ -803,20 +807,21 @@ else{
   if(b.dataset.rm){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Yakin? Klik lagi';return}await db.collection('anggota').doc(b.dataset.rm).delete();toast('Akses dicabut')}
  }catch(err){toast('Gagal: '+(err.code||err.message))}});
  auth.onAuthStateChanged(u=>{unsubs.forEach(f=>f());unsubs=[];stopData();members=[];reqs=[];
-  if(!u){isOwner=false;$('#mopen').classList.add('hide');mode='loading';real={orders:[],kas:[],pengaturan:[],bagihasil:[]};orders=[];kas=[];showLogin();return}
-  const em=emOf(u);$('#who').textContent=em||u.uid;isOwner=em===OWNER;$('#mopen').classList.toggle('hide',!isOwner);
+  if(!u){isOwner=false;curEm='';dropCache();$('#mopen').classList.add('hide');mode='loading';real={orders:[],kas:[],pengaturan:[],bagihasil:[]};orders=[];kas=[];showLogin();return}
+  const em=emOf(u);$('#who').textContent=em||u.uid;if(curEm&&curEm!==em){dropCache();real={orders:[],kas:[],pengaturan:[],bagihasil:[]};mode='loading';orders=[];kas=[]}curEm=em;isOwner=em===OWNER;$('#mopen').classList.toggle('hide',!isOwner);
   if(isOwner){startData(u);
    unsubs.push(db.collection('anggota').onSnapshot(s=>{members=s.docs.map(x=>x.data()).sort((a,b)=>a.email.localeCompare(b.email));drawMembers()},()=>{}));
    unsubs.push(db.collection('permintaan').onSnapshot(s=>{reqs=s.docs.map(x=>x.data());drawMembers()},()=>{}));return}
   if(!em){waiting(u);return}
-  showLogin('Memeriksa akses…');
-  unsubs.push(db.collection('anggota').doc(em).onSnapshot(s=>{if(s.exists)startData(u);else{stopData();mode='loading';real={orders:[],kas:[],pengaturan:[],bagihasil:[]};waiting(u)}},()=>waiting(u)))});
+  if(mode==='loading')showLogin('Memeriksa akses…');startData(u);
+  unsubs.push(db.collection('anggota').doc(em).onSnapshot(s=>{if(s.exists)startData(u);else if(!s.metadata?.fromCache){stopData();dropCache();mode='loading';real={orders:[],kas:[],pengaturan:[],bagihasil:[]};waiting(u)}},()=>{}))});
  $('#gbtn').addEventListener('click',()=>{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
  auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
  auth.signInWithPopup(p).then(r=>{$('#login-msg').textContent=r.user?'Berhasil masuk sebagai '+r.user.email+'. Memuat data…':''}).catch(e=>{const m={'auth/popup-blocked':'Pop-up diblokir browser. Izinkan pop-up untuk situs ini, lalu klik lagi.','auth/popup-closed-by-user':'Jendela login ditutup sebelum selesai. Coba lagi.','auth/cancelled-popup-request':'','auth/unauthorized-domain':'Domain '+location.hostname+' belum ada di Firebase → Authentication → Settings → Authorized domains.','auth/operation-not-allowed':'Login Google belum diaktifkan di Firebase → Authentication → Sign-in method.','auth/network-request-failed':'Koneksi internet bermasalah. Coba lagi.'};$('#login-msg').textContent=(e.code in m?m[e.code]:'Gagal masuk: '+(e.message||''))+(e.code?' ('+e.code+')':'')})});
  $('#logout').addEventListener('click',()=>auth.signOut());
  $('#lout2').addEventListener('click',()=>{$('#lout2').classList.add('hide');auth.signOut()});
 }
+});
 }
 </script>
 </body>
