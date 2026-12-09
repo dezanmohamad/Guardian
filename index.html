@@ -46,7 +46,7 @@ nav a.on small{opacity:.7}
 @media(max-width:600px){nav{gap:8px}nav a{align-items:center;padding:10px 4px;gap:6px;border-radius:14px}nav small{display:none}nav b{font-size:12px;letter-spacing:-.02em}nav .ic{width:32px;height:32px}nav{gap:5px}nav a{padding:9px 2px}}
 .acards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13em),1fr));gap:12px;margin-bottom:20px}
 .acards>div{background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:16px 18px}.acards span{display:block;font-size:14px;color:var(--mut,#666)}.acards b{font:800 30px/1.1 "Barlow Condensed",sans-serif}
-.mv{display:flex;gap:6px;align-items:center}.mv input{width:5.5em;min-height:38px}.mv .btn{white-space:nowrap;padding:6px 10px;min-height:38px;font-size:14px}
+.mv{display:flex;gap:6px;align-items:center}.mv input{width:5.5em;min-height:38px}#tarik .mv input{width:9em}.mv .btn{white-space:nowrap;padding:6px 10px;min-height:38px;font-size:14px}
 .low{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:#fde4e7;color:var(--red);font-size:12px;font-weight:700}
 
 nav a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #ffb3bf;outline-offset:2px}
@@ -431,7 +431,13 @@ function renderBagi(m,r){const S=SET(),g=bagi(m,r);
    <tr><td><b>${esc(S.a)}</b></td><td class="n">${rp(hA)}</td><td class="n">${rp(cA)}</td><td class="n ${hA-cA<0?'neg':''}"><b>${rp(hA-cA)}</b></td></tr>
    <tr><td><b>${esc(S.b)}</b></td><td class="n">${rp(hB)}</td><td class="n">${rp(cB)}</td><td class="n ${hB-cB<0?'neg':''}"><b>${rp(hB-cB)}</b></td></tr>
   </tbody></table></div>
-  <p class="note">Dana usaha terkumpul: <b>${rp(hD)}</b>. Saat mencairkan bagi hasil, catat di tab Kas dengan kategori “Bagi hasil – nama partner” supaya kolom “sudah diambil” terisi. Bagi hasil tidak dihitung sebagai biaya.</p>
+  <p class="note">Dana usaha terkumpul: <b>${rp(hD)}</b>. “Belum diambil” dihitung dari laba bersih (sudah dikurangi biaya operasional), jadi bisa minus kalau laba order sudah ditarik semua sebelum biaya bulanan keluar.</p>
+  <h3 style="margin-top:18px">Tarik laba</h3><p class="note" style="margin-top:0">Untuk menarik laba per order, buka ordernya lalu pakai bagian “Penarikan laba”. Di sini untuk penarikan bebas.</p>
+  <div class="kform" id="tl"><div><label for="tl-p">Untuk</label><select id="tl-p"><option value="ab">Keduanya (rata)</option><option value="a">${esc(S.a)}</option><option value="b">${esc(S.b)}</option></select></div>
+   <div><label for="tl-n">Nominal per orang (Rp)</label><input id="tl-n" type="number" min="0" step="1000" inputmode="numeric" placeholder="${Math.max(0,Math.round(Math.min(hA-cA,hB-cB)))}"></div>
+   <div><label for="tl-akun">Dari akun</label><select id="tl-akun">${opts(AKUN)}</select></div><div><label for="tl-tgl">Tanggal</label><input id="tl-tgl" type="date" value="${today()}"></div>
+   <div><button type="button" class="btn pri" id="tl-go" style="width:100%">Tarik</button></div></div>
+  <p class="note">Penarikan tercatat di Kas sebagai “Bagi hasil – nama partner”, mengurangi saldo akun, tapi tidak dihitung sebagai biaya.</p>
  </div></div>`}
 function renderNav(){const L=ledger(),m=today().slice(0,7),r=report(m);
  $('#ns-ringkasan').textContent='Saldo '+rp(sum(L,x=>x.dir*x.nom));
@@ -471,17 +477,18 @@ function drawEd(){const o=ed;if(o.dana==null)o.dana=ordCad(o);
    ${(o.bayar||[]).map((b,i)=>`<div class="row rp">${f(`bayar.${i}.tgl`,b.tgl,'Tanggal','date')}${f(`bayar.${i}.nominal`,b.nominal,'Nominal','number','step="1000"')}${sel(`bayar.${i}.akun`,b.akun,AKUN,'Masuk ke')}${f(`bayar.${i}.ket`,b.ket,'Keterangan','text','list="pl-k"')}<button type="button" class="btn x" data-del="bayar.${i}" aria-label="Hapus pembayaran">×</button></div>`).join('')}
    <div class="tools" style="margin:10px 0 0"><button type="button" class="btn sm" data-add="bayar">+ Pembayaran</button><button type="button" class="btn sm ghost" id="lunasi">Isi pelunasan sisa</button></div>
   </fieldset>
+  ${o._new?'':'<fieldset><legend>Penarikan laba order ini</legend><div id="tarik"></div></fieldset>'}
   <fieldset><legend>Catatan</legend><textarea id="e-cat" data-k="cat">${esc(o.cat)}</textarea></fieldset>
  </div><aside class="sumbox" id="sum"></aside></div>
  <div class="df">${o._new?'':'<button type="button" class="btn danger" id="delO">Hapus order</button><button type="button" class="btn" id="pdfO">Unduh PDF</button>'}<span class="sp"></span><button class="btn" value="cancel" formnovalidate>Batal</button><button type="button" class="btn pri" id="saveO">Simpan order</button></div>
  <datalist id="bl"><option>Kain</option><option>Sublim / print</option><option>Jahit</option><option>Sablon / press nama nomor</option><option>Bordir logo</option><option>Packaging</option><option>Label / hangtag</option><option>Ongkir dari vendor</option></datalist>
  <datalist id="vl">${[...new Set(orders.flatMap(x=>(x.biaya||[]).map(b=>b.vendor)).filter(Boolean))].map(v=>`<option>${esc(v)}</option>`).join('')}</datalist>
  <datalist id="pl-k"><option>DP</option><option>Pelunasan</option><option>Cicilan</option></datalist>`;
- drawSum()}
+ drawSum();drawTarik()}
 function drawSum(){const c=calc(ed),szT=Object.values(ed.size||{}).reduce((a,b)=>a+(+b||0),0);
  $('#sum').innerHTML=`<dl><dt>Total tagihan</dt><dd class="hl">${rp(c.total)}</dd><dt>Dibayar</dt><dd>${rp(c.paid)}</dd><dt>Sisa</dt><dd class="${c.sisa>0?'neg':''}">${rp(c.sisa)}</dd><dt>HPP</dt><dd>${rp(c.hpp)}</dd><dt>HPP / pcs</dt><dd>${rp(c.qty?c.hpp/c.qty:0)}</dd><dt>Laba</dt><dd class="hl ${c.laba<0?'neg':''}">${rp(c.laba)}</dd><dt>Margin</dt><dd>${Math.round(c.margin*100)}%</dd><dt>Jumlah</dt><dd>${c.qty} pcs</dd></dl>`;
  $('#szw').textContent=szT&&szT!==c.qty?`Jumlah ukuran ${szT} pcs, item ${c.qty} pcs. Cek lagi.`:'';
- const s=$('#saveO');if(s)s.disabled=false}
+ const s=$('#saveO');if(s)s.disabled=false;drawTarik()}
 function setPath(o,path,v){const ks=path.split('.');let t=o;for(let i=0;i<ks.length-1;i++){t[ks[i]]=t[ks[i]]??{};t=t[ks[i]]}t[ks.at(-1)]=v}
 $('#dlg').addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k||!ed)return;
  const v=el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?'':+el.value):el.value;setPath(ed,k,v);
@@ -496,6 +503,7 @@ $('#dlg').addEventListener('click',e=>{const t=e.target.closest('button');if(!t|
  if(t.dataset.del){const[s,i]=t.dataset.del.split('.');ed[s].splice(+i,1);drawEd();return}
  if(t.id==='lunasi'){const c=calc(ed);if(c.sisa>0){ed.bayar.push({tgl:today(),nominal:c.sisa,akun:'Bank',ket:'Pelunasan'});drawEd()}else toast('Order ini sudah lunas');return}
  if(t.id==='saveO'){if(!String(ed.tim).trim()){toast('Isi nama tim dulu');$('#e-tim').focus();return}const o={...ed};delete o._new;put('orders',o);$('#dlg').close();toast('Order tersimpan');return}
+ if(t.dataset.tarik){tarikOrder(t.dataset.tarik);return}
  if(t.id==='pdfO'){const id=ed.id;$('#dlg').close();openExport('pdfo',id);return}
  if(t.id==='delO'){if(t.dataset.sure){del('orders',ed.id);$('#dlg').close();toast('Order dihapus')}else{t.dataset.sure=1;t.textContent='Yakin hapus? Klik lagi'}}});
 $('#dlg').addEventListener('close',()=>{ed=null});
@@ -535,6 +543,23 @@ window.addEventListener('hashchange',route);route();{const d=new Date();$('#toda
 
 
 
+
+/* ---------- penarikan laba ---------- */
+function ordShare(o){const c=calc(o),L=Math.max(c.laba,0),d=ordCad(o)?L*.1:0;return{laba:c.laba,d,each:Math.round((L-d)/2)}}
+const ditarik=(oid,pp)=>sum(real.kas.filter(k=>k.order===oid&&k.partner===pp),k=>k.nominal);
+function tarikRow(pp,nom,akun,tg,ket,oid){const S=SET();put('kas',{id:uid(),tgl:tg||today(),jenis:'keluar',kat:'Bagi hasil – '+S[pp],partner:pp,nominal:nom,akun,ket,...(oid?{order:oid}:{}),dibuat:new Date().toISOString()})}
+function drawTarik(){const box=$('#tarik');if(!box||!ed||ed._new)return;const S=SET(),sh=ordShare(ed),saved=real.orders.find(x=>x.id===ed.id);
+ const rows=['a','b'].map(pp=>{const t=ditarik(ed.id,pp),sisa=Math.max(sh.each-t,0);return`<tr><td data-l="Partner"><b>${esc(S[pp])}</b></td><td data-l="Hak" class="n">${rp(sh.each)}</td><td data-l="Sudah ditarik" class="n">${rp(t)}</td><td data-l="Tarik"><div class="mv"><input type="number" min="0" step="1000" inputmode="numeric" id="tk-${pp}" value="${sisa||''}" aria-label="Nominal tarik ${esc(S[pp])}"><button type="button" class="btn sm" data-tarik="${pp}">Tarik</button></div></td></tr>`}).join('');
+ box.innerHTML=`<p class="note" style="margin:0 0 8px">Laba order ${rp(sh.laba)}${sh.d?` · dana usaha ${rp(sh.d)} tetap di kas`:''} · skema ${ordCad(ed)?'45 : 45 : 10':'50 : 50'}.${ed.status!=='Selesai'?' <b>Order belum Selesai, laba bisa masih berubah.</b>':''}</p>
+ <div class="scroll"><table class="stack"><thead><tr><th>Partner</th><th class="n">Hak dari order ini</th><th class="n">Sudah ditarik</th><th>Tarik sekarang</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <div class="tools" style="margin:10px 0 0"><select id="tk-akun" aria-label="Dari akun">${opts(AKUN,(ed.bayar||[]).at(-1)?.akun)}</select><button type="button" class="btn pri sm" data-tarik="ab">Tarik untuk keduanya</button></div>
+ ${saved?'':'<p class="warn">Simpan order dulu sebelum menarik laba.</p>'}`;
+ for(const td of box.querySelectorAll('td[data-l]'))if(td.childNodes.length>1){const w=document.createElement('div');w.append(...td.childNodes);td.append(w)}}
+function tarikOrder(who){if(!real.orders.find(x=>x.id===ed.id)){toast('Simpan order dulu');return}const ak=$('#tk-akun').value;let n=0;
+ for(const pp of who==='ab'?['a','b']:[who]){const v=+$('#tk-'+pp).value||0;if(v>0){tarikRow(pp,v,ak,today(),'Tarik laba '+ed.kode+' · '+ed.tim,ed.id);n++}}
+ if(!n){toast('Isi nominal dulu');return}toast('Penarikan laba dicatat di Kas');drawTarik()}
+document.addEventListener('click',e=>{if(e.target.id!=='tl-go')return;const n=+$('#tl-n').value||+$('#tl-n').placeholder||0;if(!n){toast('Isi nominal dulu');return}
+ const who=$('#tl-p').value,ak=$('#tl-akun').value,tg=$('#tl-tgl').value||today();(who==='ab'?['a','b']:[who]).forEach(pp=>tarikRow(pp,n,ak,tg,'Tarik laba'));toast('Penarikan dicatat di Kas')});
 /* ---------- aset & inventaris (disimpan di koleksi pengaturan) ---------- */
 const SKAT=['Bahan baku','Packaging','Aksesoris / label','Sample / barang jadi','Lainnya'],AKAT=['Mesin & alat produksi','Elektronik','Furnitur / rak','Kendaraan','Lainnya'],KOND=['Baik','Perlu servis','Rusak','Dijual / tidak dipakai'];
 const STOK=()=>real.pengaturan.filter(x=>x.jenis==='stok'),ASET=()=>real.pengaturan.filter(x=>x.jenis==='aset');
