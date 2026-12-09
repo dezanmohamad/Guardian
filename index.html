@@ -217,7 +217,7 @@ footer{color:var(--mut);font-size:14px}
  </div></section>
 
  <section class="band hide" id="v-laporan"><div class="wrap">
-  <div class="tools"><h2 style="margin:0;flex:1 1 100%">Laporan bulanan</h2><select id="lm" aria-label="Pilih bulan laporan"></select><button class="btn" id="copy">Salin laporan</button></div>
+  <div class="tools"><h2 style="margin:0;flex:1 1 100%">Laporan bulanan</h2><select id="lm" aria-label="Pilih bulan laporan"></select><button class="btn" id="copy">Salin laporan</button><button class="btn pri" id="lpdf">Unduh PDF</button></div>
   <div class="grid2">
    <div class="panel"><h3>Laba rugi</h3><p class="note" style="margin-top:0">Penjualan dihitung dari order yang ditandai Selesai di bulan ini.</p><div class="scroll"><table class="pl" id="pl"></table></div></div>
    <div class="panel"><h3>Laba per order</h3><div class="scroll"><table class="stack" id="lo"><thead><tr><th>Order</th><th class="n">Penjualan</th><th class="n">HPP</th><th class="n">Laba</th><th class="n">Margin</th></tr></thead><tbody></tbody></table></div></div>
@@ -426,7 +426,7 @@ function drawEd(){const o=ed;
   </fieldset>
   <fieldset><legend>Catatan</legend><textarea id="e-cat" data-k="cat">${esc(o.cat)}</textarea></fieldset>
  </div><aside class="sumbox" id="sum"></aside></div>
- <div class="df">${o._new?'':'<button type="button" class="btn danger" id="delO">Hapus order</button>'}<span class="sp"></span><button class="btn" value="cancel" formnovalidate>Batal</button><button type="button" class="btn pri" id="saveO">Simpan order</button></div>
+ <div class="df">${o._new?'':'<button type="button" class="btn danger" id="delO">Hapus order</button><button type="button" class="btn" id="pdfO">Unduh PDF</button>'}<span class="sp"></span><button class="btn" value="cancel" formnovalidate>Batal</button><button type="button" class="btn pri" id="saveO">Simpan order</button></div>
  <datalist id="bl"><option>Kain</option><option>Sublim / print</option><option>Jahit</option><option>Sablon / press nama nomor</option><option>Bordir logo</option><option>Packaging</option><option>Label / hangtag</option><option>Ongkir dari vendor</option></datalist>
  <datalist id="vl">${[...new Set(orders.flatMap(x=>(x.biaya||[]).map(b=>b.vendor)).filter(Boolean))].map(v=>`<option>${esc(v)}</option>`).join('')}</datalist>
  <datalist id="pl-k"><option>DP</option><option>Pelunasan</option><option>Cicilan</option></datalist>`;
@@ -449,6 +449,7 @@ $('#dlg').addEventListener('click',e=>{const t=e.target.closest('button');if(!t|
  if(t.dataset.del){const[s,i]=t.dataset.del.split('.');ed[s].splice(+i,1);drawEd();return}
  if(t.id==='lunasi'){const c=calc(ed);if(c.sisa>0){ed.bayar.push({tgl:today(),nominal:c.sisa,akun:'Bank',ket:'Pelunasan'});drawEd()}else toast('Order ini sudah lunas');return}
  if(t.id==='saveO'){if(!String(ed.tim).trim()){toast('Isi nama tim dulu');$('#e-tim').focus();return}const o={...ed};delete o._new;put('orders',o);$('#dlg').close();toast('Order tersimpan');return}
+ if(t.id==='pdfO'){const id=ed.id;$('#dlg').close();openExport('pdfo',id);return}
  if(t.id==='delO'){if(t.dataset.sure){del('orders',ed.id);$('#dlg').close();toast('Order dihapus')}else{t.dataset.sure=1;t.textContent='Yakin hapus? Klik lagi'}}});
 $('#dlg').addEventListener('close',()=>{ed=null});
 
@@ -486,6 +487,84 @@ $('#copy').addEventListener('click',async()=>{const m=$('#lm').value,r=report(m)
  try{await navigator.clipboard.writeText(txt);toast('Laporan disalin')}catch(e){toast('Tidak bisa menyalin di sini')}});
 window.addEventListener('hashchange',route);route();{const d=new Date();$('#today').textContent=d.getDate()+' '+BULAN[d.getMonth()]+' '+d.getFullYear()}
 
+
+/* ---------- laporan PDF ---------- */
+let pdfP=null;
+const addJs=src=>new Promise((res,rej)=>{const a=document.createElement('script');a.src=src;a.onload=res;a.onerror=()=>rej(new Error('gagal memuat '+src));document.head.appendChild(a)});
+const loadPdf=()=>pdfP||(pdfP=addJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js').then(()=>addJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js')).then(()=>window.jspdf).catch(e=>{pdfP=null;throw e}));
+const PC={red:[200,16,46],ink:[21,21,21],mut:[100,100,100],soft:[246,244,242],line:[225,221,218],ok:[29,107,69]};
+const pr=n=>(n<0?'-':'')+'Rp '+Math.abs(Math.round(+n||0)).toLocaleString('id-ID');
+const pt=v=>String(v??'').replace(/[–—−]/g,'-').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/…/g,'...').replace(/[^\x20-\x7E -ÿ\n]/g,'');
+const pct=x=>Math.round(x*100)+'%';
+function pdfDoc(title,sub){const {jsPDF}=window.jspdf;const d=new jsPDF({unit:'mm',format:'a4'});
+ d.setFillColor(...PC.red);d.rect(0,0,210,32,'F');d.setTextColor(255,255,255);
+ d.setFont('helvetica','bolditalic');d.setFontSize(24);d.text('GUARDIAN',14,15);
+ const w=d.getTextWidth('GUARDIAN');d.setFont('helvetica','normal');d.setFontSize(11);d.text('Keuangan',16+w,15);
+ d.setFont('helvetica','bold');d.setFontSize(14);d.text(pt(title),14,26);
+ d.setFont('helvetica','normal');d.setFontSize(10);d.text(pt(sub),196,15,{align:'right'});d.text('Dicetak '+tgl(today()),196,26,{align:'right'});
+ d.setTextColor(...PC.ink);d._y=42;return d}
+function pdfCards(d,items){const g=4,w=(182-g*(items.length-1))/items.length,y=d._y;
+ items.forEach((it,i)=>{const x=14+i*(w+g);d.setFillColor(...PC.soft);d.setDrawColor(...PC.line);d.roundedRect(x,y,w,20,2.5,2.5,'FD');
+  d.setFont('helvetica','normal');d.setFontSize(8.5);d.setTextColor(...PC.mut);d.text(pt(it.l),x+4,y+6.5);
+  d.setFont('helvetica','bold');d.setFontSize(13);d.setTextColor(...(it.neg?PC.red:PC.ink));d.text(pt(it.v),x+4,y+15);
+  if(it.s){d.setFont('helvetica','normal');d.setFontSize(7.5);d.setTextColor(...PC.mut);d.text(pt(it.s),x+w-3,y+6.5,{align:'right'})}});
+ d.setTextColor(...PC.ink);d._y=y+28}
+function pdfSec(d,t,note){if(d._y>255){d.addPage();d._y=20}
+ d.setFont('helvetica','bold');d.setFontSize(12);d.setTextColor(...PC.ink);d.text(pt(t),14,d._y);
+ d.setDrawColor(...PC.red);d.setLineWidth(.6);d.line(14,d._y+2,30,d._y+2);d.setLineWidth(.2);d._y+=6;
+ if(note){d.setFont('helvetica','normal');d.setFontSize(8.5);d.setTextColor(...PC.mut);d.text(pt(note),14,d._y+1);d.setTextColor(...PC.ink);d._y+=5}}
+function pdfTab(d,head,body,opt={}){const num=opt.num||[];const cs={};num.forEach(i=>cs[i]={halign:'right'});Object.assign(cs,opt.cs||{});
+ d.autoTable({startY:d._y,head:head?[head.map(pt)]:undefined,body:body.length?body.map(r=>r.map(c=>typeof c==='object'&&c?{...c,content:pt(c.content)}:pt(c))):[[{content:opt.empty||'Tidak ada data.',colSpan:(head||[1]).length,styles:{textColor:PC.mut,fontStyle:'italic'}}]],
+  foot:opt.foot?opt.foot.map(r=>r.map(c=>typeof c==='object'&&c?{...c,content:pt(c.content)}:pt(c))):undefined,showFoot:'lastPage',
+  theme:'striped',margin:{left:14,right:14,top:18,bottom:16},styles:{font:'helvetica',fontSize:9,cellPadding:{top:2.2,bottom:2.2,left:2.5,right:2.5},textColor:PC.ink,overflow:'linebreak'},
+  headStyles:{fillColor:PC.red,textColor:255,fontStyle:'bold'},footStyles:{fillColor:[236,232,229],textColor:PC.ink,fontStyle:'bold'},alternateRowStyles:{fillColor:[250,249,248]},
+  columnStyles:cs,didParseCell:h=>{if(opt.center)h.cell.styles.halign='center';if(opt.eq)h.cell.styles.cellWidth=182/opt.eq;if(num.includes(h.column.index)&&(h.section==='head'||h.section==='foot'))h.cell.styles.halign='right'}});
+ d._y=d.lastAutoTable.finalY+9}
+function pdfFinish(d){const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setDrawColor(...PC.line);d.line(14,284,196,284);d.setFont('helvetica','normal');d.setFontSize(8);d.setTextColor(...PC.mut);
+ d.text('Guardian Keuangan - dokumen internal',14,289);d.text('Halaman '+i+' dari '+n,196,289,{align:'right'})}return d}
+function pdfMonth(m){const r=report(m),g=bagi(m,r),S=SET(),d=pdfDoc('Laporan Bulanan',bulan(m));
+ pdfCards(d,[{l:'Penjualan',v:pr(r.jual),s:r.done.length+' order'},{l:'Laba kotor',v:pr(r.kotor)},{l:'Biaya operasional',v:pr(r.opT)},{l:'Laba bersih',v:pr(r.bersih),neg:r.bersih<0}]);
+ pdfSec(d,'Laba rugi','Penjualan dihitung dari order yang ditandai Selesai di bulan ini.');
+ const B=t=>({content:t,styles:{fontStyle:'bold'}});
+ pdfTab(d,null,[['Penjualan ('+r.done.length+' order selesai)',pr(r.jual)],['   HPP / biaya produksi',pr(-r.hpp)],[B('Laba kotor'),B(pr(r.kotor))],...(r.lainIn?[['   Pendapatan lain',pr(r.lainIn)]]:[]),
+  ...Object.entries(r.op).map(([k,v])=>['   '+k,pr(-v)]),...(Object.keys(r.op).length?[]:[['   Biaya operasional','Rp 0']]),[B('Laba bersih'),{content:pr(r.bersih),styles:{fontStyle:'bold',textColor:r.bersih<0?PC.red:PC.ink}}],
+  [{content:'Diambil untuk pribadi (prive, bukan biaya)',styles:{textColor:PC.mut}},{content:pr(r.prive),styles:{textColor:PC.mut}}]],{num:[1],cs:{0:{cellWidth:120}}});
+ pdfSec(d,'Order selesai');
+ const od=r.done.map(o=>{const c=calc(o);return[o.kode,o.tim,c.qty,pr(c.total),pr(c.hpp),pr(c.laba),pct(c.margin)]});
+ pdfTab(d,['Kode','Tim','Pcs','Penjualan','HPP','Laba','Margin'],od,{num:[2,3,4,5,6],empty:'Belum ada order selesai di bulan ini.',foot:od.length?[['Total','',sum(r.done,o=>calc(o).qty),pr(r.jual),pr(r.hpp),pr(r.kotor),r.jual?pct(r.kotor/r.jual):'0%']]:null});
+ pdfSec(d,'Bagi hasil',g.cad?'Skema 45 : 45 : 10 (10% disisihkan untuk dana usaha).':'Skema 50 : 50.');
+ pdfTab(d,['Bagian','Porsi','Nominal'],r.bersih>0?[[S.a,g.pct,pr(g.a)],[S.b,g.pct,pr(g.b)],...(g.cad?[['Dana usaha (tetap di kas)','10%',pr(g.d)]]:[])]:[],{num:[1,2],empty:r.bersih<0?'Bulan ini rugi '+pr(-r.bersih)+', tidak ada yang dibagi.':'Tidak ada laba untuk dibagi.',foot:r.bersih>0?[['Laba bersih dibagi','',pr(g.base)]]:null});
+ const L=ledger().filter(x=>x.tgl.slice(0,7)===m).sort((a,b)=>a.tgl.localeCompare(b.tgl));
+ pdfSec(d,'Arus kas bulan ini');
+ const ti=sum(L.filter(x=>x.dir>0),x=>x.nom),to=sum(L.filter(x=>x.dir<0),x=>x.nom);
+ pdfTab(d,['Tanggal','Keterangan','Kategori','Akun','Masuk','Keluar'],L.map(x=>[tgl(x.tgl),x.ket,x.kat,x.akun,x.dir>0?pr(x.nom):'',x.dir<0?pr(x.nom):'']),{num:[4,5],cs:{0:{cellWidth:25},1:{cellWidth:54},2:{cellWidth:32},3:{cellWidth:19}},empty:'Tidak ada transaksi di bulan ini.',foot:L.length?[['','Bersih '+pr(ti-to),'','',pr(ti),pr(to)]]:null});
+ const LA=ledger(),lv=orders.filter(live);
+ pdfSec(d,'Posisi per tanggal cetak');
+ pdfTab(d,['Pos','Nominal'],[...AKUN.map(a=>['Saldo '+a,pr(sum(LA.filter(x=>x.akun===a),x=>x.dir*x.nom))]),[B('Saldo kas total'),B(pr(sum(LA,x=>x.dir*x.nom)))],['Tagihan ke tim (belum dibayar)',pr(sum(lv,o=>Math.max(calc(o).sisa,0)))],['Utang ke vendor (belum dibayar)',pr(sum(lv,o=>sum((o.biaya||[]).filter(b=>!b.dibayar),b=>b.nominal)))]],{num:[1],cs:{0:{cellWidth:120}}});
+ return pdfFinish(d)}
+function pdfOrder(o){const c=calc(o),d=pdfDoc('Laporan Order',o.kode+' - '+o.tim);
+ pdfCards(d,[{l:'Total tagihan',v:pr(c.total),s:c.qty+' pcs'},{l:'Dibayar',v:pr(c.paid)},{l:'Sisa tagihan',v:pr(c.sisa),neg:c.sisa>0},{l:'Laba',v:pr(c.laba),s:'margin '+pct(c.margin),neg:c.laba<0}]);
+ pdfSec(d,'Data order');
+ const L=t=>({content:t,styles:{textColor:PC.mut}});
+ pdfTab(d,null,[[L('Tim'),o.tim,L('Status'),o.status],[L('PIC'),o.pic||'-',L('Tanggal order'),tgl(o.tgl)],[L('WhatsApp'),o.wa||'-',L('Deadline'),tgl(o.deadline)],[L('Jumlah'),c.qty+' pcs',L('Tanggal selesai'),o.tglSelesai?tgl(o.tglSelesai):'-']],{cs:{0:{cellWidth:28},2:{cellWidth:32}}});
+ pdfSec(d,'Item & harga jual');
+ const it=(o.items||[]).map(i=>[i.nama,+i.qty||0,pr(i.harga),pr((+i.qty||0)*(+i.harga||0))]);
+ pdfTab(d,['Produk','Pcs','Harga / pcs','Subtotal'],it,{num:[1,2,3],foot:[...(+o.diskon?[['Diskon','','',pr(-o.diskon)]]:[]),['Total tagihan',c.qty,'',pr(c.total)]]});
+ const sz=SIZES.filter(k=>+o.size?.[k]>0);
+ if(sz.length){pdfSec(d,'Rincian ukuran');pdfTab(d,[...sz,'Total'],[[...sz.map(k=>+o.size[k]),sz.reduce((a,k)=>a+(+o.size[k]||0),0)]],{center:true})}
+ pdfSec(d,'Biaya produksi (HPP)');
+ const bi=(o.biaya||[]).map(b=>[b.nama,b.vendor||'-',b.per!==''&&b.per!=null?pr(b.per):'-',pr(b.nominal),b.dibayar?{content:'Lunas'+(b.tglBayar?' '+tgl(b.tglBayar):''),styles:{textColor:PC.ok}}:{content:'Belum dibayar',styles:{textColor:PC.red,fontStyle:'bold'}}]);
+ pdfTab(d,['Biaya','Vendor','Per pcs','Nominal','Status'],bi,{num:[2,3],empty:'Belum ada biaya dicatat.',foot:bi.length?[['Total HPP','','HPP/pcs '+pr(c.qty?c.hpp/c.qty:0),pr(c.hpp),'']]:null});
+ pdfSec(d,'Pembayaran dari tim');
+ const by=(o.bayar||[]).map(b=>[tgl(b.tgl),b.ket||'-',b.akun||'-',pr(b.nominal)]);
+ pdfTab(d,['Tanggal','Keterangan','Masuk ke','Nominal'],by,{num:[3],empty:'Belum ada pembayaran.',foot:[['Total dibayar','','',pr(c.paid)],['Sisa tagihan','','',{content:pr(c.sisa),styles:{textColor:c.sisa>0?PC.red:PC.ok}}]]});
+ pdfSec(d,'Ringkasan laba');
+ pdfTab(d,null,[['Total tagihan',pr(c.total)],['HPP',pr(-c.hpp)],[{content:'Laba',styles:{fontStyle:'bold'}},{content:pr(c.laba)+'  ('+pct(c.margin)+')',styles:{fontStyle:'bold',textColor:c.laba<0?PC.red:PC.ink}}]],{num:[1],cs:{0:{cellWidth:120}}});
+ const nm=String(o.nama||'').split('\n').map(x=>x.trim()).filter(Boolean);
+ if(nm.length){pdfSec(d,'Nama & nomor punggung',nm.length+' baris');const rows=[];for(let i=0;i<nm.length;i+=3)rows.push([nm[i]||'',nm[i+1]||'',nm[i+2]||'']);pdfTab(d,null,rows,{eq:3})}
+ if(o.cat){pdfSec(d,'Catatan');pdfTab(d,null,[[o.cat]],{})}
+ return pdfFinish(d)}
+function openExport(kind,val){drawX();$('#xdlg').showModal();if(!PINDOC())return;const r=document.querySelector(`input[name=xf][value=${kind}]`);if(r)r.checked=true;if(val!=null){const s=$(kind==='pdfm'?'#x-m':'#x-o');if(s)s.value=val}$('#x-pin1')?.focus()}
 /* ---------- ekspor & impor ---------- */
 const dl={save:({filename,data})=>{const u=URL.createObjectURL(new Blob([data],{type:filename.endsWith('.json')?'application/json':'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);return Promise.resolve()}};
 let fails=0,lockUntil=0,impData=null;
@@ -499,10 +578,14 @@ function xmsg(t,good){const m=$('#xmsg');if(m){m.textContent=t;m.className=good?
 const pinIn=(id,lab)=>`<div><label for="${id}">${lab}</label><input id="${id}" class="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></div>`;
 function drawX(){const has=!!PINDOC();
  $('#xbody').innerHTML=has?`
- <div class="xsec"><h3>Ekspor</h3><p class="note" style="margin:0">Backup lengkap (.json) bisa diimpor kembali. File CSV untuk dibuka di Excel atau Google Sheets.</p>
+ <div class="xsec"><h3>Ekspor</h3><p class="note" style="margin:0">Backup lengkap (.json) bisa diimpor kembali. CSV untuk Excel atau Google Sheets. PDF untuk dicetak atau dikirim.</p>
   <label class="radio"><input type="radio" name="xf" value="json" checked> Backup lengkap (.json)</label>
   <label class="radio"><input type="radio" name="xf" value="order"> Daftar order (.csv)</label>
   <label class="radio"><input type="radio" name="xf" value="kas"> Buku kas (.csv)</label>
+  <label class="radio"><input type="radio" name="xf" value="pdfm"> Laporan bulanan (.pdf)</label>
+  <div style="padding-left:28px"><select id="x-m" aria-label="Bulan laporan PDF">${monthsAvail().map(m=>`<option value="${m}">${bulan(m)}</option>`).join('')}</select></div>
+  <label class="radio"><input type="radio" name="xf" value="pdfo"> Laporan per order (.pdf)</label>
+  <div style="padding-left:28px"><select id="x-o" aria-label="Order untuk PDF">${[...real.orders].sort((a,b)=>(b.tgl||'').localeCompare(a.tgl||'')).map(o=>`<option value="${esc(o.id)}">${esc(o.kode)} - ${esc(o.tim)}</option>`).join('')||'<option value="">Belum ada order</option>'}</select></div>
   <div class="xrow">${pinIn('x-pin1','Kode konfirmasi')}<button type="button" class="btn pri" id="xexp">Ekspor</button></div></div>
  <div class="xsec"><h3>Impor backup</h3><p class="note" style="margin:0">Pilih file .json hasil ekspor aplikasi ini.</p>
   <div style="margin-top:10px"><input type="file" id="x-file" accept=".json,application/json"></div><div id="x-info" class="note" style="margin-top:6px"></div>
@@ -535,6 +618,8 @@ async function doImport(data,replace){const cols=['orders','kas','pengaturan','b
   for(const x of data[c]){const i=real[c].findIndex(y=>y.id===x.id);if(i>=0)real[c][i]=x;else real[c].push(x);await rawPut(c,x);n++;if(n%20===0)xmsg(`Mengimpor… ${n} data`,true)}}
  if(mode!=='db')saveLocal();apply();return n}
 $('#xopen').addEventListener('click',()=>{drawX();$('#xdlg').showModal()});
+$('#lpdf').addEventListener('click',()=>openExport('pdfm',$('#lm').value));
+$('#xdlg').addEventListener('change',e=>{if(e.target.id==='x-m'||e.target.id==='x-o'){const r=document.querySelector(`input[name=xf][value=${e.target.id==='x-m'?'pdfm':'pdfo'}]`);if(r)r.checked=true}});
 $('#xclose').addEventListener('click',()=>$('#xdlg').close());
 $('#xdlg').addEventListener('change',async e=>{if(e.target.id!=='x-file')return;impData=null;const f=e.target.files[0];if(!f)return;
  try{if(f.size>15e6)throw new Error('File terlalu besar.');impData=parseBackup(await f.text());$('#x-info').textContent=`Backup ${impData.dibuat?tgl(impData.dibuat.slice(0,10)):''}: ${impData.orders.length} order, ${impData.kas.length} transaksi kas.`;xmsg('')}
@@ -543,8 +628,13 @@ $('#xdlg').addEventListener('click',async e=>{const t=e.target.closest('button')
  try{
  if(t.id==='xset'){if(await setPin(v('x-new'),v('x-new2'))){toast('Kode konfirmasi dibuat');drawX();xmsg('Kode tersimpan. Sekarang ekspor dan impor memakai kode ini.',true)}}
  if(t.id==='xchg'){if(!(await checkPin(v('x-old'))))return;if(await setPin(v('x-new'),v('x-new2'))){drawX();xmsg('Kode konfirmasi sudah diganti.',true)}}
- if(t.id==='xexp'){if(!(await checkPin(v('x-pin1'))))return;$('#x-pin1').value='';
-  const f=buildExport(document.querySelector('input[name=xf]:checked').value);
+ if(t.id==='xexp'){const kind=document.querySelector('input[name=xf]:checked').value;
+  if(kind==='pdfo'&&!real.orders.find(o=>o.id===$('#x-o').value)){xmsg('Pilih order dulu.');return}
+  if(!(await checkPin(v('x-pin1'))))return;$('#x-pin1').value='';
+  if(kind==='pdfm'||kind==='pdfo'){xmsg('Menyiapkan PDF…',true);t.disabled=true;
+   try{await loadPdf();let fn,doc;if(kind==='pdfm'){const m=$('#x-m').value;doc=pdfMonth(m);fn=`guardian-laporan-${m}.pdf`}else{const o=real.orders.find(x=>x.id===$('#x-o').value);doc=pdfOrder(o);fn=`guardian-order-${String(o.kode).replace(/[^\w-]/g,'')}.pdf`}
+    doc.save(fn);xmsg('PDF diunduh: '+fn,true)}catch(err){xmsg('Gagal membuat PDF. Periksa koneksi internet lalu coba lagi.')}finally{t.disabled=false}return}
+  const f=buildExport(kind);
   if(dl){try{await dl.save(f);xmsg('File diekspor: '+f.filename,true)}catch(err){xmsg('Unduhan dibatalkan atau ditolak. Isi file ditampilkan di bawah untuk disalin.');showOut(f)}}
   else{showOut(f);xmsg('Unduhan tidak tersedia di tampilan ini. Salin isi file di bawah.',true)}}
  if(t.id==='x-copy'){try{await navigator.clipboard.writeText($('#x-out').value);toast('Disalin')}catch(err){$('#x-out').select();toast('Tekan Ctrl+C untuk menyalin')}}
