@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Guardian Finance</title>
 <meta name="theme-color" content="#c8102e">
+<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
+<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
+<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://www.googleapis.com" crossorigin>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -793,7 +798,6 @@ window.addEventListener('DOMContentLoaded',()=>{
 if(!window.firebase){mode='local';loadLocal();apply();toast('Firebase gagal dimuat. Data sementara disimpan di browser ini.')}
 else{
  firebase.initializeApp(FB);const auth=firebase.auth();db=firebase.firestore();
- db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
  const OWNER='mohamad922@guru.smk.belajar.id';
  let dataUnsubs=[],members=[],reqs=[],isOwner=false;
  const emOf=u=>(u.email||(u.providerData||[]).map(x=>x.email).find(Boolean)||'').toLowerCase();
