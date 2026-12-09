@@ -487,8 +487,7 @@ function drawEd(){const o=ed;o.vendor=o.vendor||{};(o.items||[]).forEach(i=>{if(
   <fieldset><legend>Bayar vendor</legend><p class="note" style="margin:0">Total modal dari setiap produk otomatis muncul di sini. Isi nama vendor dan centang “sudah dibayar” saat dilunasi.</p>
    <div id="vbox"></div>
    <h4 style="margin:16px 0 0">Biaya lain untuk order ini</h4><p class="note" style="margin:0">Mis. ongkir, bordir, sablon nama. Dibagi rata ke semua pcs.</p>
-   ${(o.biaya||[]).map((b,i)=>`<div class="row rb">${f(`biaya.${i}.nama`,b.nama,'Biaya','text','list="bl"')}${f(`biaya.${i}.vendor`,b.vendor,'Vendor','text','list="vl"')}${b.per!==''&&b.per!=null?f(`biaya.${i}.per`,b.per,'Per pcs','number','step="500"'):'<div></div>'}${f(`biaya.${i}.nominal`,b.nominal,'Nominal','number','step="1000"')}<button type="button" class="btn x" data-del="biaya.${i}" aria-label="Hapus biaya">×</button>
-    <div class="rb2"><label><input type="checkbox" data-k="biaya.${i}.dibayar" ${b.dibayar?'checked':''}> sudah dibayar</label>${b.dibayar?`<select data-k="biaya.${i}.akun" aria-label="Dibayar dari akun">${opts(AKUN,b.akun)}</select><input type="date" data-k="biaya.${i}.tglBayar" value="${esc(b.tglBayar)}" aria-label="Tanggal bayar">`:''}</div></div>`).join('')}
+   <div id="bbox"></div>
    <div class="tools" style="margin:10px 0 0"><button type="button" class="btn sm" data-add="biaya">+ Biaya lain</button></div>
   </fieldset>
   <fieldset><legend>Pembayaran dari tim</legend>
@@ -502,7 +501,13 @@ function drawEd(){const o=ed;o.vendor=o.vendor||{};(o.items||[]).forEach(i=>{if(
  <datalist id="bl"><option>Ongkir</option><option>Sablon / press nama nomor</option><option>Bordir logo</option><option>Packaging</option><option>Label / hangtag</option><option>Ongkir dari vendor</option></datalist>
  <datalist id="vl">${[...new Set(orders.flatMap(x=>(x.biaya||[]).map(b=>b.vendor)).filter(Boolean))].map(v=>`<option>${esc(v)}</option>`).join('')}</datalist>
  <datalist id="pl-k"><option>DP</option><option>Pelunasan</option><option>Cicilan</option></datalist>`;
-drawVendor();drawSum();drawTarik()}
+migrate(ed);drawBiaya();drawVendor();drawSum();drawTarik()}
+function migrate(o){let moved=[];o.vendor=o.vendor||{};const A=new Set(autoRows(o).map(b=>b.auto)),N=t=>String(t||'').toLowerCase();
+ COST.forEach(([k,n])=>{if(!A.has(k))return;const hit=(o.biaya||[]).filter(b=>{const x=N(b.nama);return x===N(n)||x.startsWith(N(n).split(' ')[0])});if(!hit.length)return;
+  const v=o.vendor[k]||{};if(!v.vendor&&!v.dibayar){const h=hit.find(b=>b.dibayar)||hit[0];o.vendor[k]={vendor:h.vendor||'',dibayar:!!h.dibayar,akun:h.akun||'Bank',tglBayar:h.tglBayar||''}}
+  o.biaya=o.biaya.filter(b=>!hit.includes(b));moved.push(n)});return moved}
+function drawBiaya(){const box=$('#bbox');if(!box||!ed)return;box.innerHTML=`${(ed.biaya||[]).map((b,i)=>`<div class="row rb">${f(`biaya.${i}.nama`,b.nama,'Biaya','text','list="bl"')}${f(`biaya.${i}.vendor`,b.vendor,'Vendor','text','list="vl"')}${b.per!==''&&b.per!=null?f(`biaya.${i}.per`,b.per,'Per pcs','number','step="500"'):'<div></div>'}${f(`biaya.${i}.nominal`,b.nominal,'Nominal','number','step="1000"')}<button type="button" class="btn x" data-del="biaya.${i}" aria-label="Hapus biaya">×</button>
+    <div class="rb2"><label><input type="checkbox" data-k="biaya.${i}.dibayar" ${b.dibayar?'checked':''}> sudah dibayar</label>${b.dibayar?`<select data-k="biaya.${i}.akun" aria-label="Dibayar dari akun">${opts(AKUN,b.akun)}</select><input type="date" data-k="biaya.${i}.tglBayar" value="${esc(b.tglBayar)}" aria-label="Tanggal bayar">`:''}</div></div>`).join('')}`||'<p class="note">Tidak ada.</p>'}
 function drawVendor(){const box=$('#vbox');if(!box||!ed)return;const A=autoRows(ed);
  box.innerHTML=A.length?A.map(b=>{const k=b.auto;return`<div class="row rv"><div><b>${b.nama}</b><div class="note">${rp(b.nominal)}</div></div><div><label for="e-v-${k}">Vendor</label><input id="e-v-${k}" data-k="vendor.${k}.vendor" list="vl" value="${esc(b.vendor)}"></div>
   <div class="rb2"><label><input type="checkbox" data-k="vendor.${k}.dibayar" ${b.dibayar?'checked':''}> sudah dibayar</label>${b.dibayar?`<select data-k="vendor.${k}.akun" aria-label="Dibayar dari akun">${opts(AKUN,b.akun)}</select><input type="date" data-k="vendor.${k}.tglBayar" value="${esc(b.tglBayar)}" aria-label="Tanggal bayar">`:''}</div></div>`}).join(''):'<p class="note">Belum ada. Isi modal per pcs di produk di atas.</p>'}
@@ -517,7 +522,7 @@ $('#dlg').addEventListener('input',e=>{const el=e.target,k=el.dataset.k;if(!k||!
  const v=el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?'':+el.value):el.value;setPath(ed,k,v);
  const m=k.match(/^biaya\.(\d+)\.per$/);if(m){const b=ed.biaya[+m[1]];if(b.per!==''){b.nominal=(+b.per||0)*qtyFor(ed,b);const n=$(`#e-biaya-${m[1]}-nominal`);if(n)n.value=b.nominal}}
  if(/^items\.\d+\.qty$/.test(k)){ed.biaya.forEach((b,i)=>{if(b.per!==''&&b.per!=null){b.nominal=(+b.per||0)*qtyFor(ed,b);const n=$(`#e-biaya-${i}-nominal`);if(n)n.value=b.nominal}})}
- if(/^items\.\d+\.(kain|sublim|jahit|pack|qty)$/.test(k))drawVendor();
+ if(/^items\.\d+\.(kain|sublim|jahit|pack|qty)$/.test(k)){const mv=migrate(ed);if(mv.length){drawBiaya();toast('Biaya '+mv.join(', ')+' lama diganti modal per produk')}drawVendor()}
  if(/^vendor\.\w+\.dibayar$/.test(k)){const x=ed.vendor[k.split('.')[1]];if(x.dibayar&&!x.tglBayar)x.tglBayar=today();if(!x.akun)x.akun='Bank';drawVendor()}
  if(/^biaya\.\d+\.dibayar$/.test(k)){const b=ed.biaya[+k.split('.')[1]];if(b.dibayar&&!b.tglBayar)b.tglBayar=today();if(!b.akun)b.akun='Bank';drawEd();return}
  if(k==='status'){if(v==='Selesai'&&!ed.tglSelesai)ed.tglSelesai=today();if(v!=='Selesai')delete ed.tglSelesai}
