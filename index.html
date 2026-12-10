@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Guardian Finance</title>
 <meta name="theme-color" content="#c8102e">
-<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js">
-<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js">
-<link rel="preload" as="script" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js">
+<link rel="preload" as="script" href="fb/firebase-app-compat.js">
+<link rel="preload" as="script" href="fb/firebase-auth-compat.js">
+<link rel="preload" as="script" href="fb/firebase-firestore-compat.js">
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
 <link rel="manifest" href="manifest.json">
@@ -287,11 +287,12 @@ footer{color:var(--mut);font-size:14px}
 <dialog id="xdlg"><div class="dh"><h2>Ekspor & impor data</h2><button type="button" class="btn sm" id="xclose">Tutup</button></div><div id="xbody" style="padding:18px"></div></dialog>
 <dialog id="dlg"><form method="dialog" id="of" novalidate></form></dialog>
 <div class="toast" id="toast" role="status"></div>
+<div id="errbar" class="hide" style="position:fixed;left:0;right:0;bottom:0;z-index:99;background:#151515;color:#fff;font-size:13px;padding:8px 12px" onclick="this.classList.add('hide')"></div>
 
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script defer src="fb/firebase-app-compat.js"></script>
+<script defer src="fb/firebase-auth-compat.js"></script>
+<script defer src="fb/firebase-firestore-compat.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -792,17 +793,29 @@ function showOut(f){$('#x-out').value=f.data;$('#x-out').classList.remove('hide'
 /* ---------- mulai (Firebase) ---------- */
 const FB={apiKey:"AIzaSyCQZcUmgWKcfmZZTlEouewmxDjnJypo9D0",authDomain:"guardian-e1115.firebaseapp.com",projectId:"guardian-e1115",storageBucket:"guardian-e1115.firebasestorage.app",messagingSenderId:"737692802661",appId:"1:737692802661:web:23b039042ce964e248b08c"};
 let unsubs=[],lt=null;
-function showLogin(msg){$('#login').classList.remove('hide');$('#login-msg').textContent=msg||''}
+function showLogin(msg){$('#login').classList.remove('hide');if(mode==='loading'){$('#sync').textContent='Belum masuk'}$('#login-msg').textContent=msg||''}
 (()=>{try{const c=JSON.parse(localStorage.getItem(CK)||'null');if(c&&c.em&&c.real){curEm=c.em;real={orders:[],kas:[],pengaturan:[],bagihasil:[],...c.real};mode='db';offline=true;$('#who').textContent=c.em;apply()}}catch(e){}})();
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const T0=Date.now();function stage(t){if(mode==='loading'){$('#sync').textContent=t;$('#sync').title=((Date.now()-T0)/1000).toFixed(1)+' dtk'}}
+stage('Memuat Firebase…');
+window.addEventListener('error',e=>{const m=$('#errbar');if(m){m.textContent='Error: '+(e.message||'')+(e.lineno?' (baris '+e.lineno+')':'');m.classList.remove('hide')}});
+window.addEventListener('unhandledrejection',e=>{const m=$('#errbar');const r=e.reason||{};if(m&&!/popup|cancelled/i.test(r.code||'')){m.textContent='Error: '+(r.code||r.message||r);m.classList.remove('hide')}});
+async function keluar(){dropCache();$('#logout').disabled=true;$('#logout').textContent='Keluar…';
+ try{if(window.__auth)await Promise.race([window.__auth.signOut(),new Promise(r=>setTimeout(r,2500))])}catch(e){}
+ try{indexedDB.deleteDatabase('firebaseLocalStorageDb')}catch(e){}
+ try{Object.keys(localStorage).filter(k=>k.startsWith('firebase:')).forEach(k=>localStorage.removeItem(k))}catch(e){}
+ location.reload()}
+$('#logout').addEventListener('click',keluar);$('#lout2').addEventListener('click',keluar);
 window.addEventListener('DOMContentLoaded',()=>{
 if(!window.firebase){mode='local';loadLocal();apply();toast('Firebase gagal dimuat. Data sementara disimpan di browser ini.')}
 else{
- firebase.initializeApp(FB);const auth=firebase.auth();db=firebase.firestore();
+ stage('Memeriksa login…');firebase.initializeApp(FB);const auth=firebase.auth();db=firebase.firestore();window.__auth=auth;
+ if(IOS)try{db.settings({experimentalForceLongPolling:true,merge:true})}catch(e){}
  const OWNER='mohamad922@guru.smk.belajar.id';
  let dataUnsubs=[],members=[],reqs=[],isOwner=false;
  const emOf=u=>(u.email||(u.providerData||[]).map(x=>x.email).find(Boolean)||'').toLowerCase();
  const stopData=()=>{dataUnsubs.forEach(f=>f());dataUnsubs=[];clearTimeout(lt)};
- function startData(u){if(dataUnsubs.length)return;
+ function startData(u){if(dataUnsubs.length)return;stage('Mengambil data…');
   $('#login').classList.add('hide');loaded={orders:false,kas:false};mode='loading';
   lt=setTimeout(()=>{if(mode==='loading'&&auth.currentUser){mode='db';offline=true;apply()}},6000);
   const sub=col=>dataUnsubs.push(db.collection(col).onSnapshot({includeMetadataChanges:true},s=>{
@@ -842,8 +855,6 @@ else{
  $('#gbtn').addEventListener('click',()=>{const p=new firebase.auth.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
  auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(()=>{});
  auth.signInWithPopup(p).then(r=>{$('#login-msg').textContent=r.user?'Berhasil masuk sebagai '+r.user.email+'. Memuat data…':''}).catch(e=>{const m={'auth/popup-blocked':'Pop-up diblokir browser. Izinkan pop-up untuk situs ini, lalu klik lagi.','auth/popup-closed-by-user':'Jendela login ditutup sebelum selesai. Coba lagi.','auth/cancelled-popup-request':'','auth/unauthorized-domain':'Domain '+location.hostname+' belum ada di Firebase → Authentication → Settings → Authorized domains.','auth/operation-not-allowed':'Login Google belum diaktifkan di Firebase → Authentication → Sign-in method.','auth/network-request-failed':'Koneksi internet bermasalah. Coba lagi.'};$('#login-msg').textContent=(e.code in m?m[e.code]:'Gagal masuk: '+(e.message||''))+(e.code?' ('+e.code+')':'')})});
- $('#logout').addEventListener('click',()=>auth.signOut());
- $('#lout2').addEventListener('click',()=>{$('#lout2').classList.add('hide');auth.signOut()});
 }
 });
 }
